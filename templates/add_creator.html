@@ -4,6 +4,7 @@
 <form method="POST">
     <label>Name</label><input type="text" name="name">
     <label>Email</label><input type="email" name="email" required>
+    <label>Phone (optional)</label><input type="text" name="phone" placeholder="For text notifications">
     <label>Temporary Password</label><input type="text" name="password" required>
     <button type="submit" class="btn" style="margin-top: 15px;">Add Creator</button>
     <a href="{{ url_for('admin') }}" class="btn btn-secondary">Cancel</a>
