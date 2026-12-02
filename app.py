@@ -43,7 +43,7 @@ class Claim(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     clip_id = db.Column(db.Integer, db.ForeignKey('clip.id'), nullable=False)
-    status = db.Column(db.String(50), default='claimed')  # claimed, posted
+    status = db.Column(db.String(50), default='claimed')
     claimed_at = db.Column(db.DateTime, default=datetime.utcnow)
     user = db.relationship('User', backref='claims')
     clip = db.relationship('Clip', backref='claims')
@@ -204,6 +204,9 @@ def init_db():
             db.session.commit()
             print('Default admin created: admin@amp.tn / changeme123')
 
-if __name__ == '__main__':
+# Initialize database on startup (works with gunicorn)
+with app.app_context():
     init_db()
+
+if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)
