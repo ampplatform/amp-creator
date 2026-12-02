@@ -15,7 +15,6 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = '/tmp/uploads'
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
 
-# Email settings (update these later with real credentials)
 app.config['MAIL_SERVER'] = 'smtp.gmail.com'
 app.config['MAIL_PORT'] = 587
 app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME', '')
@@ -79,16 +78,16 @@ def send_email(to, subject, body):
         print(f'Email failed: {e}')
 
 with app.app_context():
+    db.drop_all()
     db.create_all()
-    if not User.query.filter_by(email='admin@amp.tn').first():
-        admin = User(
-            email='admin@amp.tn',
-            name='Admin',
-            password_hash=generate_password_hash('changeme123'),
-            is_admin=True
-        )
-        db.session.add(admin)
-        db.session.commit()
+    admin = User(
+        email='admin@amp.tn',
+        name='Admin',
+        password_hash=generate_password_hash('changeme123'),
+        is_admin=True
+    )
+    db.session.add(admin)
+    db.session.commit()
 
 @app.route('/')
 def index():
@@ -205,7 +204,6 @@ def add_clip():
         )
         db.session.add(clip)
         db.session.commit()
-        # Notify creators
         creators = User.query.filter_by(is_admin=False).all()
         for creator in creators:
             send_email(
