@@ -6,7 +6,7 @@ import os
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'dev-key'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:////tmp/amp.db'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql://amp_platform_db_user:L8HiRGp0txASA0X3c2VpTZ72PTRNfIyx@dpg-dc8870utlv9c73enh020-a/amp_platform_db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db = SQLAlchemy(app)
@@ -23,7 +23,7 @@ class User(UserMixin, db.Model):
 def load_user(user_id):
     return User.query.get(int(user_id))
 
-# Create tables and admin at import time
+# Create tables and admin
 with app.app_context():
     db.create_all()
     if not User.query.filter_by(email='admin@amp.tn').first():
