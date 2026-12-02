@@ -28,8 +28,13 @@
         <strong>AMP Creator Platform</strong>
         <div>
             {% if current_user.is_authenticated %}
-                <span>{{ current_user.name or current_user.email }}</span>
-                <a href="{{ url_for('change_password') }}">Change Password</a>
+                {% if current_user.is_admin %}
+                    <a href="{{ url_for('admin') }}">Dashboard</a>
+                    <a href="{{ url_for('settings') }}">Settings</a>
+                {% else %}
+                    <a href="{{ url_for('dashboard') }}">Clips</a>
+                    <a href="{{ url_for('profile') }}">Profile</a>
+                {% endif %}
                 <a href="{{ url_for('logout') }}">Logout</a>
             {% endif %}
         </div>
