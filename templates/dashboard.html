@@ -1,6 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-<h2>Available Clips</h2>
+<h2>My Claims</h2>
+{% for claim in my_claims %}
+<div class="card">
+    <strong>{{ claim.clip.title }}</strong>
+    <div class="clip-meta">Claimed: {{ claim.claimed_at.strftime('%Y-%m-%d') }} · <span class="status status-{{ claim.status }}">{{ claim.status | upper }}</span></div>
+</div>
+{% else %}<p>You haven't claimed any clips yet.</p>{% endfor %}
+
+<h2 style="margin-top: 30px;">Available Clips</h2>
 <p>Claim a clip, download the video, and post it with the tracking link provided.</p>
 {% for clip in clips %}
 <div class="card">
@@ -30,4 +38,9 @@
 {% else %}
 <div class="card"><p>No clips available right now. Check back soon.</p></div>
 {% endfor %}
+
+<div class="card" style="margin-top: 30px; background: #f8f9fa;">
+    <h3>Social Stats</h3>
+    <p style="color: #666;">Views, likes, and profile connection will appear here once social accounts are linked. Coming soon.</p>
+</div>
 {% endblock %}
