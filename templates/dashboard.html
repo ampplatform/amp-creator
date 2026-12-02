@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Available Clips</h2>
+<p>Claim a clip, download the video, and post it with the tracking link provided.</p>
+{% for clip in clips %}
+<div class="card">
+    <h3>{{ clip.title }}</h3>
+    {% if clip.description %}<p>{{ clip.description }}</p>{% endif %}
+    {% if clip.talking_points %}<p><strong>Talking Points:</strong><br>{{ clip.talking_points | replace('\n', '<br>') | safe }}</p>{% endif %}
+    <div class="clip-meta">
+        {% if clip.pay_rate %}<span>Pay: {{ clip.pay_rate }}</span> · {% endif %}
+        {% if clip.deadline %}<span>Deadline: {{ clip.deadline }}</span>{% endif %}
+    </div>
+    {% if clip.tracking_link %}<p><strong>Tracking Link:</strong> <a href="{{ clip.tracking_link }}" target="_blank">{{ clip.tracking_link }}</a></p>{% endif %}
+    {% if clip.video_filename %}<p><a href="{{ url_for('uploaded_file', filename=clip.video_filename) }}" class="btn" download>Download Video</a></p>{% endif %}
+    {% if clip.id in claimed_ids %}
+        {% set claim = current_user.claims | selectattr('clip_id', 'equalto', clip.id) | first %}
+        <span class="status status-{{ claim.status }}">{{ claim.status | upper }}</span>
+        {% if claim.status == 'claimed' %}
+            <form method="POST" action="{{ url_for('mark_posted', clip_id=clip.id) }}" style="display: inline;">
+                <button type="submit" class="btn btn-success">Mark as Posted</button>
+            </form>
+        {% endif %}
+    {% else %}
+        <form method="POST" action="{{ url_for('claim_clip', clip_id=clip.id) }}">
+            <button type="submit" class="btn">Claim This Clip</button>
+        </form>
+    {% endif %}
+</div>
+{% else %}
+<div class="card"><p>No clips available right now. Check back soon.</p></div>
+{% endfor %}
+{% endblock %}
