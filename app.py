@@ -11,7 +11,7 @@ app.config['SECRET_KEY'] = 'change-this-to-a-random-secret-key-in-production'
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///amp.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = 'uploads'
-app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024  # 500MB max
+app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
 
 db = SQLAlchemy(app)
 login_manager = LoginManager(app)
@@ -51,6 +51,23 @@ class Claim(db.Model):
 @login_manager.user_loader
 def load_user(user_id):
     return User.query.get(int(user_id))
+
+def ensure_db():
+    with app.app_context():
+        db.create_all()
+        if not User.query.filter_by(email='admin@amp.tn').first():
+            admin = User(
+                email='admin@amp.tn',
+                name='Admin',
+                password_hash=generate_password_hash('changeme123'),
+                is_admin=True
+            )
+            db.session.add(admin)
+            db.session.commit()
+
+@app.before_request
+def before_request():
+    ensure_db()
 
 @app.route('/')
 def index():
@@ -129,13 +146,11 @@ def add_clip():
         tracking_link = request.form.get('tracking_link')
         pay_rate = request.form.get('pay_rate')
         deadline = request.form.get('deadline')
-        
         video = request.files.get('video')
         filename = None
         if video and video.filename:
             filename = secure_filename(video.filename)
             video.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-        
         clip = Clip(
             title=title,
             description=description,
@@ -190,23 +205,6 @@ def toggle_clip(clip_id):
     db.session.commit()
     return redirect(url_for('admin'))
 
-def init_db():
-    with app.app_context():
-        db.create_all()
-        if not User.query.filter_by(is_admin=True).first():
-            admin = User(
-                email='admin@amp.tn',
-                name='Admin',
-                password_hash=generate_password_hash('changeme123'),
-                is_admin=True
-            )
-            db.session.add(admin)
-            db.session.commit()
-            print('Default admin created: admin@amp.tn / changeme123')
-
-# Initialize database on startup (works with gunicorn)
-with app.app_context():
-    init_db()
-
 if __name__ == '__main__':
+    ensure_db()
     app.run(debug=True, host='0.0.0.0', port=5000)
