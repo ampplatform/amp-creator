@@ -52,12 +52,7 @@ class Claim(db.Model):
 def load_user(user_id):
     return User.query.get(int(user_id))
 
-_db_initialized = False
-
-def init_db():
-    global _db_initialized
-    if _db_initialized:
-        return
+def ensure_tables():
     with app.app_context():
         db.create_all()
         if not User.query.filter_by(email='admin@amp.tn').first():
@@ -69,14 +64,10 @@ def init_db():
             )
             db.session.add(admin)
             db.session.commit()
-    _db_initialized = True
-
-@app.before_request
-def before_any_request():
-    init_db()
 
 @app.route('/')
 def index():
+    ensure_tables()
     if current_user.is_authenticated:
         if current_user.is_admin:
             return redirect(url_for('admin'))
@@ -85,6 +76,7 @@ def index():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
+    ensure_tables()
     if request.method == 'POST':
         email = request.form.get('email')
         password = request.form.get('password')
@@ -104,6 +96,7 @@ def logout():
 @app.route('/dashboard')
 @login_required
 def dashboard():
+    ensure_tables()
     if current_user.is_admin:
         return redirect(url_for('admin'))
     clips = Clip.query.filter_by(is_active=True).order_by(Clip.created_at.desc()).all()
@@ -113,6 +106,7 @@ def dashboard():
 @app.route('/claim/<int:clip_id>', methods=['POST'])
 @login_required
 def claim_clip(clip_id):
+    ensure_tables()
     existing = Claim.query.filter_by(user_id=current_user.id, clip_id=clip_id).first()
     if not existing:
         claim = Claim(user_id=current_user.id, clip_id=clip_id, status='claimed')
@@ -124,6 +118,7 @@ def claim_clip(clip_id):
 @app.route('/mark_posted/<int:clip_id>', methods=['POST'])
 @login_required
 def mark_posted(clip_id):
+    ensure_tables()
     claim = Claim.query.filter_by(user_id=current_user.id, clip_id=clip_id).first()
     if claim:
         claim.status = 'posted'
@@ -134,6 +129,7 @@ def mark_posted(clip_id):
 @app.route('/admin')
 @login_required
 def admin():
+    ensure_tables()
     if not current_user.is_admin:
         return redirect(url_for('dashboard'))
     clips = Clip.query.order_by(Clip.created_at.desc()).all()
@@ -143,6 +139,7 @@ def admin():
 @app.route('/admin/add_clip', methods=['GET', 'POST'])
 @login_required
 def add_clip():
+    ensure_tables()
     if not current_user.is_admin:
         return redirect(url_for('dashboard'))
     if request.method == 'POST':
@@ -175,6 +172,7 @@ def add_clip():
 @app.route('/admin/add_creator', methods=['GET', 'POST'])
 @login_required
 def add_creator():
+    ensure_tables()
     if not current_user.is_admin:
         return redirect(url_for('dashboard'))
     if request.method == 'POST':
@@ -204,6 +202,7 @@ def uploaded_file(filename):
 @app.route('/toggle_clip/<int:clip_id>')
 @login_required
 def toggle_clip(clip_id):
+    ensure_tables()
     if not current_user.is_admin:
         return redirect(url_for('dashboard'))
     clip = Clip.query.get_or_404(clip_id)
