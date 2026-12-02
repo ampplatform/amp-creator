@@ -5,6 +5,13 @@
     <a href="{{ url_for('add_clip') }}" class="btn">Add New Clip</a>
     <a href="{{ url_for('add_creator') }}" class="btn btn-secondary">Add Creator</a>
 </p>
+<h3>Recent Claims</h3>
+{% for claim in recent_claims %}
+<div class="card">
+    <strong>{{ claim.user.name or claim.user.email }}</strong> claimed <em>{{ claim.clip.title }}</em>
+    <div class="clip-meta">{{ claim.claimed_at.strftime('%Y-%m-%d %H:%M') }} · <span class="status status-{{ claim.status }}">{{ claim.status | upper }}</span></div>
+</div>
+{% else %}<p>No claims yet.</p>{% endfor %}
 <h3>Clips</h3>
 {% for clip in clips %}
 <div class="card">
@@ -17,6 +24,7 @@
 {% for creator in creators %}
 <div class="card">
     <strong>{{ creator.name or 'No name' }}</strong> — {{ creator.email }}
+    {% if creator.phone %}<span> · {{ creator.phone }}</span>{% endif %}
     <div class="clip-meta">Joined: {{ creator.created_at.strftime('%Y-%m-%d') }} · Claims: {{ creator.claims | length }}</div>
 </div>
 {% else %}<p>No creators yet.</p>{% endfor %}
