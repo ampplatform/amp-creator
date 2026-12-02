@@ -4,6 +4,8 @@ from flask_login import LoginManager, UserMixin, login_user, logout_user, login_
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 import os
+import smtplib
+from email.mime.text import MIMEText
 from datetime import datetime
 
 app = Flask(__name__)
@@ -12,6 +14,13 @@ app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql+psycopg://amp_platform_db_us
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = '/tmp/uploads'
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
+
+# Email settings (update these later with real credentials)
+app.config['MAIL_SERVER'] = 'smtp.gmail.com'
+app.config['MAIL_PORT'] = 587
+app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME', '')
+app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD', '')
+app.config['MAIL_FROM'] = os.environ.get('MAIL_FROM', 'noreply@amp.tn')
 
 db = SQLAlchemy(app)
 login_manager = LoginManager(app)
@@ -24,6 +33,7 @@ class User(UserMixin, db.Model):
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
     name = db.Column(db.String(100))
+    phone = db.Column(db.String(20))
     is_admin = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -52,17 +62,33 @@ class Claim(db.Model):
 def load_user(user_id):
     return User.query.get(int(user_id))
 
+def send_email(to, subject, body):
+    if not app.config['MAIL_USERNAME']:
+        print(f'Email not configured. Would send to {to}: {subject}')
+        return
+    try:
+        msg = MIMEText(body)
+        msg['Subject'] = subject
+        msg['From'] = app.config['MAIL_FROM']
+        msg['To'] = to
+        with smtplib.SMTP(app.config['MAIL_SERVER'], app.config['MAIL_PORT']) as server:
+            server.starttls()
+            server.login(app.config['MAIL_USERNAME'], app.config['MAIL_PASSWORD'])
+            server.send_message(msg)
+    except Exception as e:
+        print(f'Email failed: {e}')
+
 with app.app_context():
-    db.drop_all()
     db.create_all()
-    admin = User(
-        email='admin@amp.tn',
-        name='Admin',
-        password_hash=generate_password_hash('changeme123'),
-        is_admin=True
-    )
-    db.session.add(admin)
-    db.session.commit()
+    if not User.query.filter_by(email='admin@amp.tn').first():
+        admin = User(
+            email='admin@amp.tn',
+            name='Admin',
+            password_hash=generate_password_hash('changeme123'),
+            is_admin=True
+        )
+        db.session.add(admin)
+        db.session.commit()
 
 @app.route('/')
 def index():
@@ -90,6 +116,26 @@ def logout():
     logout_user()
     return redirect(url_for('login'))
 
+@app.route('/change_password', methods=['GET', 'POST'])
+@login_required
+def change_password():
+    if request.method == 'POST':
+        current = request.form.get('current_password')
+        new_pw = request.form.get('new_password')
+        confirm = request.form.get('confirm_password')
+        if not check_password_hash(current_user.password_hash, current):
+            flash('Current password is wrong.')
+        elif new_pw != confirm:
+            flash('New passwords do not match.')
+        elif len(new_pw) < 6:
+            flash('Password must be at least 6 characters.')
+        else:
+            current_user.password_hash = generate_password_hash(new_pw)
+            db.session.commit()
+            flash('Password updated.')
+            return redirect(url_for('dashboard') if not current_user.is_admin else url_for('admin'))
+    return render_template('change_password.html')
+
 @app.route('/dashboard')
 @login_required
 def dashboard():
@@ -97,7 +143,8 @@ def dashboard():
         return redirect(url_for('admin'))
     clips = Clip.query.filter_by(is_active=True).order_by(Clip.created_at.desc()).all()
     claimed_ids = [c.clip_id for c in current_user.claims]
-    return render_template('dashboard.html', clips=clips, claimed_ids=claimed_ids)
+    my_claims = Claim.query.filter_by(user_id=current_user.id).order_by(Claim.claimed_at.desc()).all()
+    return render_template('dashboard.html', clips=clips, claimed_ids=claimed_ids, my_claims=my_claims)
 
 @app.route('/claim/<int:clip_id>', methods=['POST'])
 @login_required
@@ -127,7 +174,8 @@ def admin():
         return redirect(url_for('dashboard'))
     clips = Clip.query.order_by(Clip.created_at.desc()).all()
     creators = User.query.filter_by(is_admin=False).all()
-    return render_template('admin.html', clips=clips, creators=creators)
+    recent_claims = Claim.query.order_by(Claim.claimed_at.desc()).limit(20).all()
+    return render_template('admin.html', clips=clips, creators=creators, recent_claims=recent_claims)
 
 @app.route('/admin/add_clip', methods=['GET', 'POST'])
 @login_required
@@ -157,7 +205,15 @@ def add_clip():
         )
         db.session.add(clip)
         db.session.commit()
-        flash('Clip added.')
+        # Notify creators
+        creators = User.query.filter_by(is_admin=False).all()
+        for creator in creators:
+            send_email(
+                creator.email,
+                f'New clip available: {title}',
+                f'A new clip is ready on the AMP platform.\n\nTitle: {title}\n\nLog in to claim it: https://amp-platform.onrender.com'
+            )
+        flash('Clip added. Creators notified.')
         return redirect(url_for('admin'))
     return render_template('add_clip.html')
 
@@ -170,12 +226,14 @@ def add_creator():
         email = request.form.get('email')
         name = request.form.get('name')
         password = request.form.get('password')
+        phone = request.form.get('phone')
         if User.query.filter_by(email=email).first():
             flash('Email already exists.')
         else:
             user = User(
                 email=email,
                 name=name,
+                phone=phone,
                 password_hash=generate_password_hash(password),
                 is_admin=False
             )
