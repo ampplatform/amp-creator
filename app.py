@@ -23,6 +23,7 @@ login_manager.login_view = 'login'
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
 class User(UserMixin, db.Model):
+    __tablename__ = 'user'
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
@@ -31,6 +32,7 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class Clip(db.Model):
+    __tablename__ = 'clip'
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text)
@@ -43,6 +45,7 @@ class Clip(db.Model):
     is_active = db.Column(db.Boolean, default=True)
 
 class Claim(db.Model):
+    __tablename__ = 'claim'
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     clip_id = db.Column(db.Integer, db.ForeignKey('clip.id'), nullable=False)
@@ -55,22 +58,29 @@ class Claim(db.Model):
 def load_user(user_id):
     return User.query.get(int(user_id))
 
-def init_database():
-    with app.app_context():
-        db.create_all()
-        if not User.query.filter_by(email='admin@amp.tn').first():
-            admin = User(
-                email='admin@amp.tn',
-                name='Admin',
-                password_hash=generate_password_hash('changeme123'),
-                is_admin=True
-            )
-            db.session.add(admin)
-            db.session.commit()
-            print('Admin user created')
+def setup_database():
+    try:
+        with app.app_context():
+            db.create_all()
+            if not User.query.filter_by(email='admin@amp.tn').first():
+                admin = User(
+                    email='admin@amp.tn',
+                    name='Admin',
+                    password_hash=generate_password_hash('changeme123'),
+                    is_admin=True
+                )
+                db.session.add(admin)
+                db.session.commit()
+                print('Created admin user')
+    except Exception as e:
+        print(f'Database setup error: {e}')
 
-# Create database immediately when the app loads
-init_database()
+# Run setup on every request until the table exists
+@app.before_request
+def ensure_db():
+    if not hasattr(app, '_db_ready'):
+        setup_database()
+        app._db_ready = True
 
 @app.route('/')
 def index():
@@ -209,4 +219,5 @@ def toggle_clip(clip_id):
     return redirect(url_for('admin'))
 
 if __name__ == '__main__':
+    setup_database()
     app.run(debug=True, host='0.0.0.0', port=5000)
