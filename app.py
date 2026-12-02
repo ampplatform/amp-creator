@@ -6,11 +6,14 @@ from werkzeug.utils import secure_filename
 import os
 from datetime import datetime
 
+BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+DB_PATH = os.path.join(BASE_DIR, 'amp.db')
+
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'change-this-to-a-random-secret-key-in-production'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///amp.db'
+app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{DB_PATH}'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['UPLOAD_FOLDER'] = 'uploads'
+app.config['UPLOAD_FOLDER'] = os.path.join(BASE_DIR, 'uploads')
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
 
 db = SQLAlchemy(app)
@@ -52,7 +55,7 @@ class Claim(db.Model):
 def load_user(user_id):
     return User.query.get(int(user_id))
 
-def ensure_db():
+def init_database():
     with app.app_context():
         db.create_all()
         if not User.query.filter_by(email='admin@amp.tn').first():
@@ -64,10 +67,10 @@ def ensure_db():
             )
             db.session.add(admin)
             db.session.commit()
+            print('Admin user created')
 
-@app.before_request
-def before_request():
-    ensure_db()
+# Create database immediately when the app loads
+init_database()
 
 @app.route('/')
 def index():
@@ -206,5 +209,4 @@ def toggle_clip(clip_id):
     return redirect(url_for('admin'))
 
 if __name__ == '__main__':
-    ensure_db()
     app.run(debug=True, host='0.0.0.0', port=5000)
