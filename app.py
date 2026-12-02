@@ -6,7 +6,7 @@ import os
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'dev-key'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql://amp_platform_db_user:L8HiRGp0txASA0X3c2VpTZ72PTRNfIyx@dpg-dc8870utlv9c73enh020-a/amp_platform_db'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql+psycopg://amp_platform_db_user:L8HiRGp0txASA0X3c2VpTZ72PTRNfIyx@dpg-dc8870utlv9c73enh020-a/amp_platform_db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db = SQLAlchemy(app)
