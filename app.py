@@ -78,16 +78,16 @@ def send_email(to, subject, body):
         print(f'Email failed: {e}')
 
 with app.app_context():
-    db.drop_all()
     db.create_all()
-    admin = User(
-        email='admin@amp.tn',
-        name='Admin',
-        password_hash=generate_password_hash('changeme123'),
-        is_admin=True
-    )
-    db.session.add(admin)
-    db.session.commit()
+    if not User.query.filter_by(email='admin@amp.tn').first():
+        admin = User(
+            email='admin@amp.tn',
+            name='Admin',
+            password_hash=generate_password_hash('changeme123'),
+            is_admin=True
+        )
+        db.session.add(admin)
+        db.session.commit()
 
 @app.route('/')
 def index():
@@ -115,25 +115,37 @@ def logout():
     logout_user()
     return redirect(url_for('login'))
 
-@app.route('/change_password', methods=['GET', 'POST'])
+@app.route('/settings')
+@login_required
+def settings():
+    if not current_user.is_admin:
+        return redirect(url_for('profile'))
+    return render_template('settings.html')
+
+@app.route('/profile')
+@login_required
+def profile():
+    if current_user.is_admin:
+        return redirect(url_for('settings'))
+    return render_template('profile.html')
+
+@app.route('/change_password', methods=['POST'])
 @login_required
 def change_password():
-    if request.method == 'POST':
-        current = request.form.get('current_password')
-        new_pw = request.form.get('new_password')
-        confirm = request.form.get('confirm_password')
-        if not check_password_hash(current_user.password_hash, current):
-            flash('Current password is wrong.')
-        elif new_pw != confirm:
-            flash('New passwords do not match.')
-        elif len(new_pw) < 6:
-            flash('Password must be at least 6 characters.')
-        else:
-            current_user.password_hash = generate_password_hash(new_pw)
-            db.session.commit()
-            flash('Password updated.')
-            return redirect(url_for('dashboard') if not current_user.is_admin else url_for('admin'))
-    return render_template('change_password.html')
+    current = request.form.get('current_password')
+    new_pw = request.form.get('new_password')
+    confirm = request.form.get('confirm_password')
+    if not check_password_hash(current_user.password_hash, current):
+        flash('Current password is wrong.')
+    elif new_pw != confirm:
+        flash('New passwords do not match.')
+    elif len(new_pw) < 6:
+        flash('Password must be at least 6 characters.')
+    else:
+        current_user.password_hash = generate_password_hash(new_pw)
+        db.session.commit()
+        flash('Password updated.')
+    return redirect(url_for('settings') if current_user.is_admin else url_for('profile'))
 
 @app.route('/dashboard')
 @login_required
