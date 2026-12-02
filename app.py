@@ -8,8 +8,7 @@ from datetime import datetime
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'change-this-to-a-random-secret-key-in-production'
-# In-memory database works on Render free tier
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:////tmp/amp.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = '/tmp/uploads'
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
@@ -18,7 +17,7 @@ db = SQLAlchemy(app)
 login_manager = LoginManager(app)
 login_manager.login_view = 'login'
 
-os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+os.makedirs('/tmp/uploads', exist_ok=True)
 
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -53,7 +52,12 @@ class Claim(db.Model):
 def load_user(user_id):
     return User.query.get(int(user_id))
 
-def create_tables_and_admin():
+_db_initialized = False
+
+def init_db():
+    global _db_initialized
+    if _db_initialized:
+        return
     with app.app_context():
         db.create_all()
         if not User.query.filter_by(email='admin@amp.tn').first():
@@ -65,9 +69,11 @@ def create_tables_and_admin():
             )
             db.session.add(admin)
             db.session.commit()
+    _db_initialized = True
 
-# Create tables immediately
-create_tables_and_admin()
+@app.before_request
+def before_any_request():
+    init_db()
 
 @app.route('/')
 def index():
