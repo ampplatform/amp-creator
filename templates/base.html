@@ -18,6 +18,9 @@
         input, textarea { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ddd; border-radius: 5px; }
         label { font-weight: 600; display: block; margin-top: 10px; }
         .flash { background: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin-bottom: 15px; }
+        .status { padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+        .status-claimed { background: #fff3cd; color: #856404; }
+        .status-posted { background: #d4edda; color: #155724; }
     </style>
 </head>
 <body>
@@ -26,6 +29,7 @@
         <div>
             {% if current_user.is_authenticated %}
                 <span>{{ current_user.name or current_user.email }}</span>
+                <a href="{{ url_for('change_password') }}">Change Password</a>
                 <a href="{{ url_for('logout') }}">Logout</a>
             {% endif %}
         </div>
