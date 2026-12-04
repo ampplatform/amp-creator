@@ -1,31 +1,39 @@
 {% extends "base.html" %}
 {% block content %}
-<h2>Admin Dashboard</h2>
+<h1>Dashboard</h1>
 <p>
-    <a href="{{ url_for('add_clip') }}" class="btn">Add New Clip</a>
-    <a href="{{ url_for('add_creator') }}" class="btn btn-secondary">Add Creator</a>
+    <a href="{{ url_for('add_clip') }}" class="btn">Add Clip</a>
+    <a href="{{ url_for('add_creator') }}" class="btn btn-outline" style="margin-left: 8px;">Add Creator</a>
 </p>
-<h3>Recent Claims</h3>
+
+{% if recent_claims %}
+<h2>Recent Claims</h2>
 {% for claim in recent_claims %}
 <div class="card">
     <strong>{{ claim.user.name or claim.user.email }}</strong> claimed <em>{{ claim.clip.title }}</em>
-    <div class="clip-meta">{{ claim.claimed_at.strftime('%Y-%m-%d %H:%M') }} · <span class="status status-{{ claim.status }}">{{ claim.status | upper }}</span></div>
+    <span class="badge badge-{{ claim.status }}" style="margin-left: 8px;">{{ claim.status | upper }}</span>
+    <div class="meta">{{ claim.claimed_at.strftime('%b %d, %I:%M %p') }}</div>
 </div>
-{% else %}<p>No claims yet.</p>{% endfor %}
-<h3>Clips</h3>
+{% endfor %}
+{% endif %}
+
+<h2>Clips</h2>
 {% for clip in clips %}
 <div class="card">
-    <h4>{{ clip.title }} {% if not clip.is_active %}<span style="color: #999;">(Inactive)</span>{% endif %}</h4>
-    <div class="clip-meta">Created: {{ clip.created_at.strftime('%Y-%m-%d') }} · Claims: {{ clip.claims | length }}</div>
-    <a href="{{ url_for('toggle_clip', clip_id=clip.id) }}" class="btn btn-secondary">{{ 'Activate' if not clip.is_active else 'Deactivate' }}</a>
+    <h3>{{ clip.title }} {% if not clip.is_active %}<span style="color: #94a3b8; font-weight: 400;">(Inactive)</span>{% endif %}</h3>
+    <div class="meta">{{ clip.created_at.strftime('%b %d') }} · {{ clip.claims | length }} claims</div>
+    <div style="margin-top: 12px;">
+        <a href="{{ url_for('toggle_clip', clip_id=clip.id) }}" class="btn btn-outline">{{ 'Activate' if not clip.is_active else 'Deactivate' }}</a>
+    </div>
 </div>
 {% else %}<p>No clips yet.</p>{% endfor %}
-<h3>Creators ({{ creators | length }})</h3>
+
+<h2>Creators</h2>
 {% for creator in creators %}
 <div class="card">
-    <strong>{{ creator.name or 'No name' }}</strong> — {{ creator.email }}
-    {% if creator.phone %}<span> · {{ creator.phone }}</span>{% endif %}
-    <div class="clip-meta">Joined: {{ creator.created_at.strftime('%Y-%m-%d') }} · Claims: {{ creator.claims | length }}</div>
+    <strong>{{ creator.name or 'No name' }}</strong>
+    <div class="meta">{{ creator.email }}{% if creator.phone %} · {{ creator.phone }}{% endif %}</div>
+    <div class="meta">{{ creator.claims | length }} claims</div>
 </div>
 {% else %}<p>No creators yet.</p>{% endfor %}
 {% endblock %}
