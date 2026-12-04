@@ -1,46 +1,57 @@
 {% extends "base.html" %}
 {% block content %}
-<h2>My Claims</h2>
+<h1>Clips</h1>
+<p>Claim a clip, post it, and get paid. Multiple creators can claim the same clip.</p>
+
+{% if my_claims %}
+<h2>Your Active Claims</h2>
 {% for claim in my_claims %}
 <div class="card">
-    <strong>{{ claim.clip.title }}</strong>
-    <div class="clip-meta">Claimed: {{ claim.claimed_at.strftime('%Y-%m-%d') }} · <span class="status status-{{ claim.status }}">{{ claim.status | upper }}</span></div>
+    <h3>{{ claim.clip.title }}</h3>
+    <span class="badge badge-{{ claim.status }}">{{ claim.status | upper }}</span>
+    <div class="meta">Claimed {{ claim.claimed_at.strftime('%b %d') }}</div>
 </div>
-{% else %}<p>You haven't claimed any clips yet.</p>{% endfor %}
+{% endfor %}
+{% endif %}
 
-<h2 style="margin-top: 30px;">Available Clips</h2>
-<p>Claim a clip, download the video, and post it with the tracking link provided.</p>
+<h2>Available Now</h2>
 {% for clip in clips %}
 <div class="card">
     <h3>{{ clip.title }}</h3>
-    {% if clip.description %}<p>{{ clip.description }}</p>{% endif %}
-    {% if clip.talking_points %}<p><strong>Talking Points:</strong><br>{{ clip.talking_points | replace('\n', '<br>') | safe }}</p>{% endif %}
-    <div class="clip-meta">
-        {% if clip.pay_rate %}<span>Pay: {{ clip.pay_rate }}</span> · {% endif %}
-        {% if clip.deadline %}<span>Deadline: {{ clip.deadline }}</span>{% endif %}
+    {% if clip.description %}<p style="margin: 8px 0;">{{ clip.description }}</p>{% endif %}
+    {% if clip.talking_points %}
+    <div style="background: #f8fafc; padding: 12px; border-radius: 8px; margin: 12px 0; font-size: 14px;">
+        <strong>Talking points</strong><br>{{ clip.talking_points | replace('\n', '<br>') | safe }}
     </div>
-    {% if clip.tracking_link %}<p><strong>Tracking Link:</strong> <a href="{{ clip.tracking_link }}" target="_blank">{{ clip.tracking_link }}</a></p>{% endif %}
-    {% if clip.video_filename %}<p><a href="{{ url_for('uploaded_file', filename=clip.video_filename) }}" class="btn" download>Download Video</a></p>{% endif %}
-    {% if clip.id in claimed_ids %}
-        {% set claim = current_user.claims | selectattr('clip_id', 'equalto', clip.id) | first %}
-        <span class="status status-{{ claim.status }}">{{ claim.status | upper }}</span>
-        {% if claim.status == 'claimed' %}
+    {% endif %}
+    <div class="meta">
+        {% if clip.pay_rate %}{{ clip.pay_rate }} · {% endif %}
+        {% if clip.deadline %}Due {{ clip.deadline }}{% endif %}
+    </div>
+    {% if clip.tracking_link %}
+    <p style="margin-top: 12px; font-size: 14px;"><strong>Tracking link:</strong> <a href="{{ clip.tracking_link }}" target="_blank" style="color: #0f172a;">{{ clip.tracking_link }}</a></p>
+    {% endif %}
+    <div style="margin-top: 16px;">
+        {% if clip.video_filename %}
+        <a href="{{ url_for('uploaded_file', filename=clip.video_filename) }}" class="btn" download style="margin-right: 8px;">Download Video</a>
+        {% endif %}
+        {% if clip.id in claimed_ids %}
+            {% set claim = current_user.claims | selectattr('clip_id', 'equalto', clip.id) | first %}
+            {% if claim.status == 'claimed' %}
             <form method="POST" action="{{ url_for('mark_posted', clip_id=clip.id) }}" style="display: inline;">
                 <button type="submit" class="btn btn-success">Mark as Posted</button>
             </form>
+            {% endif %}
+        {% else %}
+            <form method="POST" action="{{ url_for('claim_clip', clip_id=clip.id) }}" style="display: inline;">
+                <button type="submit" class="btn">Claim This Clip</button>
+            </form>
         {% endif %}
-    {% else %}
-        <form method="POST" action="{{ url_for('claim_clip', clip_id=clip.id) }}">
-            <button type="submit" class="btn">Claim This Clip</button>
-        </form>
-    {% endif %}
+    </div>
 </div>
 {% else %}
-<div class="card"><p>No clips available right now. Check back soon.</p></div>
-{% endfor %}
-
-<div class="card" style="margin-top: 30px; background: #f8f9fa;">
-    <h3>Social Stats</h3>
-    <p style="color: #666;">Views, likes, and profile connection will appear here once social accounts are linked. Coming soon.</p>
+<div class="card">
+    <p>No clips available right now. You'll get an email when new ones drop.</p>
 </div>
+{% endfor %}
 {% endblock %}
