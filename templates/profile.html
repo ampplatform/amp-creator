@@ -1,32 +1,36 @@
 {% extends "base.html" %}
 {% block content %}
-<h2>Profile</h2>
+<h1>Profile</h1>
+
 <div class="card">
-    <h3>Your Info</h3>
-    <p><strong>Name:</strong> {{ current_user.name or 'Not set' }}</p>
-    <p><strong>Email:</strong> {{ current_user.email }}</p>
-    {% if current_user.phone %}<p><strong>Phone:</strong> {{ current_user.phone }}</p>{% endif %}
-    <p><strong>Member since:</strong> {{ current_user.created_at.strftime('%B %Y') }}</p>
+    <h3>Account</h3>
+    <p style="margin: 8px 0;"><strong>{{ current_user.name or 'Creator' }}</strong></p>
+    <p class="meta">{{ current_user.email }}</p>
+    {% if current_user.phone %}<p class="meta">{{ current_user.phone }}</p>{% endif %}
+    <p class="meta">Member since {{ current_user.created_at.strftime('%B %Y') }}</p>
 </div>
+
 <div class="card">
-    <h3>Your Activity</h3>
-    <p><strong>Clips claimed:</strong> {{ current_user.claims | length }}</p>
-    <p><strong>Clips posted:</strong> {{ current_user.claims | selectattr('status', 'equalto', 'posted') | list | length }}</p>
+    <h3>Activity</h3>
+    <p style="margin: 8px 0;"><strong>{{ current_user.claims | length }}</strong> clips claimed</p>
+    <p class="meta">{{ current_user.claims | selectattr('status', 'equalto', 'posted') | list | length }} marked as posted</p>
 </div>
-<div class="card" style="background: #f8f9fa;">
-    <h3>Social Stats</h3>
-    <p style="color: #666;">Views, likes, and profile connection will appear here once social accounts are linked. Coming soon.</p>
-</div>
+
 <div class="card">
     <h3>Change Password</h3>
-    <form method="POST" action="{{ url_for('change_password') }}">
+    <form method="POST" action="{{ url_for('change_password') }}" style="margin-top: 16px;">
         <label>Current Password</label>
         <input type="password" name="current_password" required>
         <label>New Password</label>
         <input type="password" name="new_password" required>
         <label>Confirm New Password</label>
         <input type="password" name="confirm_password" required>
-        <button type="submit" class="btn" style="margin-top: 15px;">Update Password</button>
+        <button type="submit" class="btn">Update Password</button>
     </form>
+</div>
+
+<div class="card" style="background: #f8fafc;">
+    <h3>Social Stats</h3>
+    <p class="meta">Connect your accounts to track views and likes. Coming soon.</p>
 </div>
 {% endblock %}
