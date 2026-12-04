@@ -20,16 +20,20 @@
     <h3>{{ clip.title }}</h3>
     {% if clip.description %}<p style="margin: 8px 0;">{{ clip.description }}</p>{% endif %}
     {% if clip.talking_points %}
-    <div style="background: #f8fafc; padding: 12px; border-radius: 8px; margin: 12px 0; font-size: 14px;">
+    <div style="background: #f8fafc; padding: 12px; border-radius: 8px; margin: 12px 0; font-size: 14px;" id="caption-{{ clip.id }}">
         <strong>Talking points</strong><br>{{ clip.talking_points | replace('\n', '<br>') | safe }}
     </div>
+    <button type="button" class="btn btn-outline" onclick="copyCaption({{ clip.id }})" style="margin-bottom: 12px;">Copy Caption</button>
     {% endif %}
     <div class="meta">
         {% if clip.pay_rate %}{{ clip.pay_rate }} · {% endif %}
         {% if clip.deadline %}Due {{ clip.deadline }}{% endif %}
     </div>
     {% if clip.tracking_link %}
-    <p style="margin-top: 12px; font-size: 14px;"><strong>Tracking link:</strong> <a href="{{ clip.tracking_link }}" target="_blank" style="color: #0f172a;">{{ clip.tracking_link }}</a></p>
+    <p style="margin-top: 12px; font-size: 14px;">
+        <strong>Tracking link:</strong> <span id="link-{{ clip.id }}">{{ clip.tracking_link }}</span>
+        <button type="button" class="btn btn-outline" onclick="copyLink({{ clip.id }})" style="margin-left: 8px; padding: 6px 12px;">Copy Link</button>
+    </p>
     {% endif %}
     <div style="margin-top: 16px;">
         {% if clip.video_filename %}
@@ -54,4 +58,16 @@
     <p>No clips available right now. You'll get an email when new ones drop.</p>
 </div>
 {% endfor %}
+
+<script>
+function copyCaption(id) {
+    const el = document.getElementById('caption-' + id);
+    const text = el.innerText.replace('Talking points', '').trim();
+    navigator.clipboard.writeText(text).then(() => alert('Caption copied'));
+}
+function copyLink(id) {
+    const el = document.getElementById('link-' + id);
+    navigator.clipboard.writeText(el.innerText).then(() => alert('Link copied'));
+}
+</script>
 {% endblock %}
