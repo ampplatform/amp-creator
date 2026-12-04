@@ -1,21 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
-<h2>Settings</h2>
+<h1>Settings</h1>
+
 <div class="card">
     <h3>Account</h3>
-    <p><strong>Email:</strong> {{ current_user.email }}</p>
-    <p><strong>Name:</strong> {{ current_user.name or 'Not set' }}</p>
+    <p style="margin: 8px 0;"><strong>{{ current_user.email }}</strong></p>
+    <p class="meta">{{ current_user.name or 'Admin' }}</p>
 </div>
+
 <div class="card">
     <h3>Change Password</h3>
-    <form method="POST" action="{{ url_for('change_password') }}">
+    <form method="POST" action="{{ url_for('change_password') }}" style="margin-top: 16px;">
         <label>Current Password</label>
         <input type="password" name="current_password" required>
         <label>New Password</label>
         <input type="password" name="new_password" required>
         <label>Confirm New Password</label>
         <input type="password" name="confirm_password" required>
-        <button type="submit" class="btn" style="margin-top: 15px;">Update Password</button>
+        <button type="submit" class="btn">Update Password</button>
     </form>
 </div>
 {% endblock %}
