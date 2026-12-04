@@ -32,6 +32,7 @@
 {% for creator in creators %}
 <div class="card">
     <strong>{{ creator.name or 'No name' }}</strong>
+    <span class="badge" style="background: {% if creator.tier == 'large' %}#dbeafe{% else %}#f1f5f9{% endif %}; color: #334155; margin-left: 8px;">{{ creator.tier | upper }}</span>
     <div class="meta">{{ creator.email }}{% if creator.phone %} · {{ creator.phone }}{% endif %}</div>
     <div class="meta">{{ creator.claims | length }} claims</div>
 </div>
