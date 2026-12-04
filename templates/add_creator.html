@@ -2,11 +2,20 @@
 {% block content %}
 <h2>Add Creator</h2>
 <form method="POST">
-    <label>Name</label><input type="text" name="name">
-    <label>Email</label><input type="email" name="email" required>
-    <label>Phone (optional)</label><input type="text" name="phone" placeholder="For text notifications">
-    <label>Temporary Password</label><input type="text" name="password" required>
-    <button type="submit" class="btn" style="margin-top: 15px;">Add Creator</button>
-    <a href="{{ url_for('admin') }}" class="btn btn-secondary">Cancel</a>
+    <label>Name</label>
+    <input type="text" name="name">
+    <label>Email</label>
+    <input type="email" name="email" required>
+    <label>Phone (optional)</label>
+    <input type="text" name="phone" placeholder="For text notifications">
+    <label>Tier</label>
+    <select name="tier" style="width: 100%; padding: 12px; margin: 6px 0 16px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <option value="small">Small (under 20k)</option>
+        <option value="large">Large (20k+)</option>
+    </select>
+    <label>Temporary Password</label>
+    <input type="text" name="password" required>
+    <button type="submit" class="btn" style="margin-top: 8px;">Add Creator</button>
+    <a href="{{ url_for('admin') }}" class="btn btn-outline" style="margin-left: 8px;">Cancel</a>
 </form>
 {% endblock %}
