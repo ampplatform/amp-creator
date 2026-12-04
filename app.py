@@ -82,16 +82,16 @@ def send_email(to, subject, body):
         print(f'Email failed to {to}: {e}')
 
 with app.app_context():
+    db.drop_all()
     db.create_all()
-    if not User.query.filter_by(email='admin@amp.tn').first():
-        admin = User(
-            email='admin@amp.tn',
-            name='Admin',
-            password_hash=generate_password_hash('changeme123'),
-            is_admin=True
-        )
-        db.session.add(admin)
-        db.session.commit()
+    admin = User(
+        email='admin@amp.tn',
+        name='Admin',
+        password_hash=generate_password_hash('changeme123'),
+        is_admin=True
+    )
+    db.session.add(admin)
+    db.session.commit()
 
 @app.route('/')
 def index():
