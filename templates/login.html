@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="card" style="max-width: 400px; margin: 50px auto;">
-    <h2>Creator Login</h2>
-    <form method="POST">
-        <label>Email</label>
-        <input type="email" name="email" required>
-        <label>Password</label>
-        <input type="password" name="password" required>
-        <button type="submit" class="btn" style="width: 100%; margin-top: 15px;">Log In</button>
-    </form>
+<div style="max-width: 400px; margin: 60px auto;">
+    <div class="card">
+        <h1 style="font-size: 24px; margin-bottom: 4px;">Welcome back</h1>
+        <p style="margin-bottom: 24px;">Sign in to claim clips and get paid.</p>
+        <form method="POST">
+            <label>Email</label>
+            <input type="email" name="email" required placeholder="you@email.com">
+            <label>Password</label>
+            <input type="password" name="password" required>
+            <button type="submit" class="btn" style="width: 100%; margin-top: 8px;">Sign In</button>
+        </form>
+    </div>
 </div>
 {% endblock %}
