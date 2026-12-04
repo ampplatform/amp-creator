@@ -33,6 +33,7 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(256), nullable=False)
     name = db.Column(db.String(100))
     phone = db.Column(db.String(20))
+    tier = db.Column(db.String(20), default='small')
     is_admin = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -62,7 +63,9 @@ def load_user(user_id):
     return User.query.get(int(user_id))
 
 def send_email(to, subject, body):
-    if not app.config['MAIL_USERNAME']:
+    username = app.config['MAIL_USERNAME']
+    password = app.config['MAIL_PASSWORD']
+    if not username or not password:
         print(f'Email not configured. Would send to {to}: {subject}')
         return
     try:
@@ -72,10 +75,11 @@ def send_email(to, subject, body):
         msg['To'] = to
         with smtplib.SMTP(app.config['MAIL_SERVER'], app.config['MAIL_PORT']) as server:
             server.starttls()
-            server.login(app.config['MAIL_USERNAME'], app.config['MAIL_PASSWORD'])
+            server.login(username, password)
             server.send_message(msg)
+            print(f'Email sent to {to}')
     except Exception as e:
-        print(f'Email failed: {e}')
+        print(f'Email failed to {to}: {e}')
 
 with app.app_context():
     db.create_all()
@@ -221,7 +225,7 @@ def add_clip():
             send_email(
                 creator.email,
                 f'New clip available: {title}',
-                f'A new clip is ready on the AMP platform.\n\nTitle: {title}\n\nLog in to claim it: https://amp-platform.onrender.com'
+                f'A new clip is ready on AMP.\n\nTitle: {title}\n\nLog in to claim it: https://amp-platform.onrender.com'
             )
         flash('Clip added. Creators notified.')
         return redirect(url_for('admin'))
@@ -237,6 +241,7 @@ def add_creator():
         name = request.form.get('name')
         password = request.form.get('password')
         phone = request.form.get('phone')
+        tier = request.form.get('tier', 'small')
         if User.query.filter_by(email=email).first():
             flash('Email already exists.')
         else:
@@ -244,12 +249,13 @@ def add_creator():
                 email=email,
                 name=name,
                 phone=phone,
+                tier=tier,
                 password_hash=generate_password_hash(password),
                 is_admin=False
             )
             db.session.add(user)
             db.session.commit()
-            flash(f'Creator {email} added.')
+            flash(f'Creator {email} added ({tier}).')
             return redirect(url_for('admin'))
     return render_template('add_creator.html')
 
