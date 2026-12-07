@@ -12,7 +12,7 @@ app = Flask(__name__)
 app.config['SECRET_KEY'] = 'change-this-to-a-random-secret-key-in-production'
 app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql+psycopg://amp_platform_db_user:L8HiRGp0txASA0X3c2VpTZ72PTRNfIyx@dpg-dc8870utlv9c73enh020-a/amp_platform_db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['UPLOAD_FOLDER'] = '/tmp/uploads'
+app.config['UPLOAD_FOLDER'] = os.environ.get('UPLOAD_FOLDER', '/tmp/uploads')
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
 
 app.config['MAIL_SERVER'] = 'smtp.gmail.com'
@@ -25,7 +25,7 @@ db = SQLAlchemy(app)
 login_manager = LoginManager(app)
 login_manager.login_view = 'login'
 
-os.makedirs('/tmp/uploads', exist_ok=True)
+os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -72,7 +72,7 @@ def send_email(to, subject, body):
     password = app.config['MAIL_PASSWORD']
     if not username or not password:
         print(f'Email not configured. Would send to {to}: {subject}')
-        return
+        return False
     try:
         msg = MIMEText(body)
         msg['Subject'] = subject
@@ -83,8 +83,10 @@ def send_email(to, subject, body):
             server.login(username, password)
             server.send_message(msg)
             print(f'Email sent to {to}')
+            return True
     except Exception as e:
         print(f'Email failed to {to}: {e}')
+        return False
 
 with app.app_context():
     db.drop_all()
@@ -260,13 +262,15 @@ def add_clip():
         db.session.add(clip)
         db.session.commit()
         creators = User.query.filter_by(is_admin=False).all()
+        notified = 0
         for creator in creators:
-            send_email(
+            if send_email(
                 creator.email,
                 f'New clip available: {title}',
                 f'A new clip is ready on AMP.\n\nTitle: {title}\n\nLog in to claim it: https://amp-platform.onrender.com'
-            )
-        flash('Clip added. Creators notified.')
+            ):
+                notified += 1
+        flash(f'Clip added. {notified} creators notified.')
         return redirect(url_for('admin'))
     return render_template('add_clip.html')
 
