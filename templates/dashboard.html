@@ -10,6 +10,12 @@
     <h3>{{ claim.clip.title }}</h3>
     <span class="badge badge-{{ claim.status }}">{{ claim.status | upper }}</span>
     <div class="meta">Claimed {{ claim.claimed_at.strftime('%b %d') }}</div>
+    {% if claim.post_url %}
+    <div class="meta" style="margin-top: 8px;">
+        {{ claim.platform }} · <a href="{{ claim.post_url }}" target="_blank" style="color: #0f172a;">View post</a>
+        {% if claim.views %} · {{ claim.views }} views{% endif %}
+    </div>
+    {% endif %}
 </div>
 {% endfor %}
 {% endif %}
@@ -42,8 +48,28 @@
         {% if clip.id in claimed_ids %}
             {% set claim = current_user.claims | selectattr('clip_id', 'equalto', clip.id) | first %}
             {% if claim.status == 'claimed' %}
-            <form method="POST" action="{{ url_for('mark_posted', clip_id=clip.id) }}" style="display: inline;">
-                <button type="submit" class="btn btn-success">Mark as Posted</button>
+            <form method="POST" action="{{ url_for('mark_posted', clip_id=clip.id) }}" style="margin-top: 12px;">
+                <label style="font-size: 13px; color: #64748b;">Post URL</label>
+                <input type="url" name="post_url" placeholder="https://..." style="width: 100%; padding: 10px; margin: 4px 0 10px; border: 1px solid #e2e8f0; border-radius: 8px;" required>
+                <label style="font-size: 13px; color: #64748b;">Platform</label>
+                <select name="platform" style="width: 100%; padding: 10px; margin: 4px 0 10px; border: 1px solid #e2e8f0; border-radius: 8px;" required>
+                    <option value="X">X</option>
+                    <option value="Instagram">Instagram</option>
+                    <option value="Facebook">Facebook</option>
+                    <option value="TikTok">TikTok</option>
+                    <option value="YouTube">YouTube</option>
+                </select>
+                <div style="display: flex; gap: 10px;">
+                    <div style="flex: 1;">
+                        <label style="font-size: 13px; color: #64748b;">Views (optional)</label>
+                        <input type="number" name="views" placeholder="0" style="width: 100%; padding: 10px; margin: 4px 0; border: 1px solid #e2e8f0; border-radius: 8px;">
+                    </div>
+                    <div style="flex: 1;">
+                        <label style="font-size: 13px; color: #64748b;">Likes (optional)</label>
+                        <input type="number" name="likes" placeholder="0" style="width: 100%; padding: 10px; margin: 4px 0; border: 1px solid #e2e8f0; border-radius: 8px;">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success" style="margin-top: 10px;">Mark as Posted</button>
             </form>
             {% endif %}
         {% else %}
