@@ -186,14 +186,8 @@ def mark_posted(clip_id):
         claim.posted_at = datetime.utcnow()
         claim.post_url = request.form.get('post_url')
         claim.platform = request.form.get('platform')
-        try:
-            claim.views = int(request.form.get('views') or 0)
-            claim.likes = int(request.form.get('likes') or 0)
-        except:
-            claim.views = 0
-            claim.likes = 0
         db.session.commit()
-        flash('Marked as posted.')
+        flash('Marked as posted. Thanks.')
     return redirect(url_for('dashboard'))
 
 @app.route('/admin')
@@ -221,6 +215,21 @@ def admin_report():
         plat = p.platform or 'Unknown'
         by_platform[plat] = by_platform.get(plat, 0) + (p.views or 0)
     return render_template('report.html', posts=posts, total_views=total_views, total_likes=total_likes, total_posts=total_posts, unique_creators=unique_creators, by_platform=by_platform)
+
+@app.route('/admin/update_metrics/<int:claim_id>', methods=['POST'])
+@login_required
+def update_metrics(claim_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    claim = Claim.query.get_or_404(claim_id)
+    try:
+        claim.views = int(request.form.get('views') or 0)
+        claim.likes = int(request.form.get('likes') or 0)
+    except:
+        pass
+    db.session.commit()
+    flash('Metrics updated.')
+    return redirect(url_for('admin_report'))
 
 @app.route('/admin/add_clip', methods=['GET', 'POST'])
 @login_required
