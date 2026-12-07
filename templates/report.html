@@ -35,13 +35,24 @@
 {% endif %}
 
 <h2>All Posts</h2>
+<p style="color: #64748b; font-size: 14px;">Enter views and likes for each post, then save. Totals update automatically.</p>
 {% for post in posts %}
 <div class="card">
     <strong>{{ post.user.name or post.user.email }}</strong>
     <span class="badge" style="margin-left: 8px;">{{ post.platform }}</span>
     <div class="meta" style="margin-top: 6px;">{{ post.clip.title }}</div>
-    <div class="meta">{{ post.views or 0 }} views · {{ post.likes or 0 }} likes</div>
     {% if post.post_url %}<div class="meta"><a href="{{ post.post_url }}" target="_blank" style="color: #0f172a;">View post</a></div>{% endif %}
+    <form method="POST" action="{{ url_for('update_metrics', claim_id=post.id) }}" style="margin-top: 12px; display: flex; gap: 10px; align-items: flex-end;">
+        <div>
+            <label style="font-size: 12px; color: #64748b;">Views</label>
+            <input type="number" name="views" value="{{ post.views or 0 }}" style="width: 120px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        </div>
+        <div>
+            <label style="font-size: 12px; color: #64748b;">Likes</label>
+            <input type="number" name="likes" value="{{ post.likes or 0 }}" style="width: 120px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        </div>
+        <button type="submit" class="btn" style="padding: 8px 16px;">Save</button>
+    </form>
 </div>
 {% else %}
 <p>No posts yet.</p>
