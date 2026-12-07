@@ -55,6 +55,11 @@ class Claim(db.Model):
     clip_id = db.Column(db.Integer, db.ForeignKey('clip.id'), nullable=False)
     status = db.Column(db.String(50), default='claimed')
     claimed_at = db.Column(db.DateTime, default=datetime.utcnow)
+    posted_at = db.Column(db.DateTime)
+    post_url = db.Column(db.String(500))
+    platform = db.Column(db.String(50))
+    views = db.Column(db.Integer, default=0)
+    likes = db.Column(db.Integer, default=0)
     user = db.relationship('User', backref='claims')
     clip = db.relationship('Clip', backref='claims')
 
@@ -178,6 +183,15 @@ def mark_posted(clip_id):
     claim = Claim.query.filter_by(user_id=current_user.id, clip_id=clip_id).first()
     if claim:
         claim.status = 'posted'
+        claim.posted_at = datetime.utcnow()
+        claim.post_url = request.form.get('post_url')
+        claim.platform = request.form.get('platform')
+        try:
+            claim.views = int(request.form.get('views') or 0)
+            claim.likes = int(request.form.get('likes') or 0)
+        except:
+            claim.views = 0
+            claim.likes = 0
         db.session.commit()
         flash('Marked as posted.')
     return redirect(url_for('dashboard'))
@@ -191,6 +205,22 @@ def admin():
     creators = User.query.filter_by(is_admin=False).all()
     recent_claims = Claim.query.order_by(Claim.claimed_at.desc()).limit(20).all()
     return render_template('admin.html', clips=clips, creators=creators, recent_claims=recent_claims)
+
+@app.route('/admin/report')
+@login_required
+def admin_report():
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    posts = Claim.query.filter(Claim.status == 'posted').order_by(Claim.posted_at.desc()).all()
+    total_views = sum(p.views or 0 for p in posts)
+    total_likes = sum(p.likes or 0 for p in posts)
+    total_posts = len(posts)
+    unique_creators = len(set(p.user_id for p in posts))
+    by_platform = {}
+    for p in posts:
+        plat = p.platform or 'Unknown'
+        by_platform[plat] = by_platform.get(plat, 0) + (p.views or 0)
+    return render_template('report.html', posts=posts, total_views=total_views, total_likes=total_likes, total_posts=total_posts, unique_creators=unique_creators, by_platform=by_platform)
 
 @app.route('/admin/add_clip', methods=['GET', 'POST'])
 @login_required
