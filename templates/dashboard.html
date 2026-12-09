@@ -3,27 +3,6 @@
 <h1>Clips</h1>
 <p>Claim a clip, pick a caption, post it, and get paid. Multiple creators can claim the same clip.</p>
 
-{% if my_claims %}
-<h2>Your Performance</h2>
-{% for claim in my_claims %}
-<div class="card">
-    <h3>{{ claim.clip.title }}</h3>
-    <span class="badge badge-{{ claim.status }}">{{ claim.status | upper }}</span>
-    <div class="meta">Claimed {{ claim.claimed_at.strftime('%b %d') }}</div>
-    {% if claim.post_url %}
-    <div class="meta" style="margin-top: 8px;">
-        {{ claim.platform or 'Posted' }} · <a href="{{ claim.post_url }}" target="_blank" style="color: #0f172a;">View post</a>
-    </div>
-    {% endif %}
-    {% if claim.status == 'posted' %}
-    <div class="meta" style="margin-top: 8px;">
-        Views: <strong>{{ claim.views or 0 }}</strong> · Likes: <strong>{{ claim.likes or 0 }}</strong>
-    </div>
-    {% endif %}
-</div>
-{% endfor %}
-{% endif %}
-
 <h2>Available Now</h2>
 {% for clip in clips %}
 <div class="card">

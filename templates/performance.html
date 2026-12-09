@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Performance</h1>
+<p>All the clips you've claimed and how they're performing.</p>
+
+{% if my_claims %}
+{% for claim in my_claims %}
+<div class="card">
+    <h3>{{ claim.clip.title }}</h3>
+    <span class="badge badge-{{ claim.status }}">{{ claim.status | upper }}</span>
+    <div class="meta">Claimed {{ claim.claimed_at.strftime('%b %d, %Y') }}</div>
+    {% if claim.post_url %}
+    <div class="meta" style="margin-top: 8px;">
+        {{ claim.platform or 'Posted' }} · <a href="{{ claim.post_url }}" target="_blank" style="color: #0f172a;">View post</a>
+    </div>
+    {% endif %}
+    {% if claim.status == 'posted' %}
+    <div class="meta" style="margin-top: 8px;">
+        Views: <strong>{{ claim.views or 0 }}</strong> · Likes: <strong>{{ claim.likes or 0 }}</strong>
+    </div>
+    {% else %}
+    <div class="meta" style="margin-top: 8px;">Not posted yet</div>
+    {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<div class="card">
+    <p>You haven't claimed any clips yet. Head over to <a href="{{ url_for('dashboard') }}">Clips</a> to get started.</p>
+</div>
+{% endif %}
+{% endblock %}
