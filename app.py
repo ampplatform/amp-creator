@@ -168,8 +168,15 @@ def dashboard():
         return redirect(url_for('admin'))
     clips = Clip.query.filter_by(is_active=True).order_by(Clip.created_at.desc()).all()
     claimed_ids = [c.clip_id for c in current_user.claims]
+    return render_template('dashboard.html', clips=clips, claimed_ids=claimed_ids)
+
+@app.route('/performance')
+@login_required
+def performance():
+    if current_user.is_admin:
+        return redirect(url_for('admin'))
     my_claims = Claim.query.filter_by(user_id=current_user.id).order_by(Claim.claimed_at.desc()).all()
-    return render_template('dashboard.html', clips=clips, claimed_ids=claimed_ids, my_claims=my_claims)
+    return render_template('performance.html', my_claims=my_claims)
 
 @app.route('/claim/<int:clip_id>', methods=['POST'])
 @login_required
