@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Clips</h1>
-<p>Claim a clip, post it, and get paid. Multiple creators can claim the same clip.</p>
+<p>Claim a clip, pick a caption, post it, and get paid. Multiple creators can claim the same clip.</p>
 
 {% if my_claims %}
-<h2>Your Active Claims</h2>
+<h2>Your Performance</h2>
 {% for claim in my_claims %}
 <div class="card">
     <h3>{{ claim.clip.title }}</h3>
@@ -12,7 +12,12 @@
     <div class="meta">Claimed {{ claim.claimed_at.strftime('%b %d') }}</div>
     {% if claim.post_url %}
     <div class="meta" style="margin-top: 8px;">
-        {{ claim.platform }} · <a href="{{ claim.post_url }}" target="_blank" style="color: #0f172a;">View post</a>
+        {{ claim.platform or 'Posted' }} · <a href="{{ claim.post_url }}" target="_blank" style="color: #0f172a;">View post</a>
+    </div>
+    {% endif %}
+    {% if claim.status == 'posted' %}
+    <div class="meta" style="margin-top: 8px;">
+        Views: <strong>{{ claim.views or 0 }}</strong> · Likes: <strong>{{ claim.likes or 0 }}</strong>
     </div>
     {% endif %}
 </div>
@@ -24,12 +29,31 @@
 <div class="card">
     <h3>{{ clip.title }}</h3>
     {% if clip.description %}<p style="margin: 8px 0;">{{ clip.description }}</p>{% endif %}
-    {% if clip.talking_points %}
-    <div style="background: #f8fafc; padding: 12px; border-radius: 8px; margin: 12px 0; font-size: 14px;" id="caption-{{ clip.id }}">
-        <strong>Talking points</strong><br>{{ clip.talking_points | replace('\n', '<br>') | safe }}
+    
+    {% if clip.caption_1 or clip.caption_2 or clip.caption_3 %}
+    <div style="margin: 16px 0;">
+        <strong>Choose a caption:</strong>
+        {% if clip.caption_1 %}
+        <div style="background: #f8fafc; padding: 12px; border-radius: 8px; margin: 10px 0; font-size: 14px;">
+            <div id="caption-{{ clip.id }}-1">{{ clip.caption_1 | replace('\n', '<br>') | safe }}</div>
+            <button type="button" class="btn btn-outline" onclick="copyCaption({{ clip.id }}, 1)" style="margin-top: 8px;">Copy Caption 1</button>
+        </div>
+        {% endif %}
+        {% if clip.caption_2 %}
+        <div style="background: #f8fafc; padding: 12px; border-radius: 8px; margin: 10px 0; font-size: 14px;">
+            <div id="caption-{{ clip.id }}-2">{{ clip.caption_2 | replace('\n', '<br>') | safe }}</div>
+            <button type="button" class="btn btn-outline" onclick="copyCaption({{ clip.id }}, 2)" style="margin-top: 8px;">Copy Caption 2</button>
+        </div>
+        {% endif %}
+        {% if clip.caption_3 %}
+        <div style="background: #f8fafc; padding: 12px; border-radius: 8px; margin: 10px 0; font-size: 14px;">
+            <div id="caption-{{ clip.id }}-3">{{ clip.caption_3 | replace('\n', '<br>') | safe }}</div>
+            <button type="button" class="btn btn-outline" onclick="copyCaption({{ clip.id }}, 3)" style="margin-top: 8px;">Copy Caption 3</button>
+        </div>
+        {% endif %}
     </div>
-    <button type="button" class="btn btn-outline" onclick="copyCaption({{ clip.id }})" style="margin-bottom: 12px;">Copy Caption</button>
     {% endif %}
+    
     <div class="meta">
         {% if clip.pay_rate %}{{ clip.pay_rate }} · {% endif %}
         {% if clip.deadline %}Due {{ clip.deadline }}{% endif %}
@@ -75,10 +99,10 @@
 {% endfor %}
 
 <script>
-function copyCaption(id) {
-    const el = document.getElementById('caption-' + id);
-    const text = el.innerText.replace('Talking points', '').trim();
-    navigator.clipboard.writeText(text).then(() => alert('Caption copied'));
+function copyCaption(id, num) {
+    const el = document.getElementById('caption-' + id + '-' + num);
+    const text = el.innerText.trim();
+    navigator.clipboard.writeText(text).then(() => alert('Caption ' + num + ' copied'));
 }
 function copyLink(id) {
     const el = document.getElementById('link-' + id);

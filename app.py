@@ -42,6 +42,9 @@ class Clip(db.Model):
     title = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text)
     talking_points = db.Column(db.Text)
+    caption_1 = db.Column(db.Text)
+    caption_2 = db.Column(db.Text)
+    caption_3 = db.Column(db.Text)
     video_filename = db.Column(db.String(300))
     tracking_link = db.Column(db.String(500))
     pay_rate = db.Column(db.String(100))
@@ -242,6 +245,9 @@ def add_clip():
         title = request.form.get('title')
         description = request.form.get('description')
         talking_points = request.form.get('talking_points')
+        caption_1 = request.form.get('caption_1')
+        caption_2 = request.form.get('caption_2')
+        caption_3 = request.form.get('caption_3')
         tracking_link = request.form.get('tracking_link')
         pay_rate = request.form.get('pay_rate')
         deadline = request.form.get('deadline')
@@ -254,6 +260,9 @@ def add_clip():
             title=title,
             description=description,
             talking_points=talking_points,
+            caption_1=caption_1,
+            caption_2=caption_2,
+            caption_3=caption_3,
             video_filename=filename,
             tracking_link=tracking_link,
             pay_rate=pay_rate,

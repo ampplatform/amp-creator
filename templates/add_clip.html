@@ -4,7 +4,13 @@
 <form method="POST" enctype="multipart/form-data">
     <label>Title</label><input type="text" name="title" required>
     <label>Description</label><textarea name="description" rows="3"></textarea>
-    <label>Talking Points</label><textarea name="talking_points" rows="4"></textarea>
+    <label>Talking Points (optional notes)</label><textarea name="talking_points" rows="3"></textarea>
+    
+    <label style="margin-top: 20px; font-weight: 600;">Caption Options (creators choose one)</label>
+    <label>Caption 1</label><textarea name="caption_1" rows="3" placeholder="First caption option..."></textarea>
+    <label>Caption 2</label><textarea name="caption_2" rows="3" placeholder="Second caption option..."></textarea>
+    <label>Caption 3</label><textarea name="caption_3" rows="3" placeholder="Third caption option..."></textarea>
+    
     <label>Tracking Link</label><input type="url" name="tracking_link">
     <label>Pay Rate</label><input type="text" name="pay_rate">
     <label>Deadline</label><input type="text" name="deadline">
