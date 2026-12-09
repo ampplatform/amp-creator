@@ -11,6 +11,17 @@
 </div>
 
 <div class="card">
+    <h3>Payouts</h3>
+    {% if current_user.stripe_account_id %}
+        <p class="meta">Stripe connected (account: {{ current_user.stripe_account_id }})</p>
+        <a href="{{ url_for('connect_stripe') }}" class="btn" style="margin-top: 12px;">Update Stripe Account</a>
+    {% else %}
+        <p class="meta">Connect your bank account to receive payouts.</p>
+        <a href="{{ url_for('connect_stripe') }}" class="btn" style="margin-top: 12px;">Connect Stripe</a>
+    {% endif %}
+</div>
+
+<div class="card">
     <h3>Activity</h3>
     <p style="margin: 8px 0;"><strong>{{ current_user.claims | length }}</strong> clips claimed</p>
     <p class="meta">{{ current_user.claims | selectattr('status', 'equalto', 'posted') | list | length }} marked as posted</p>
