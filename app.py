@@ -7,10 +7,11 @@ import os
 import smtplib
 from email.mime.text import MIMEText
 from datetime import datetime
+import stripe
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'change-this-to-a-random-secret-key-in-production'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql+psycopg://amp_platform_db_user:L8HiRGp0txASA0X3c2VpTZ72PTRNfIyx@dpg-dc8870utlv9c73enh020-a/amp_platform_db'
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'change-this-to-a-random-secret-key-in-production')
+app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'postgresql+psycopg://amp_platform_db_user:L8HiRGp0txASA0X3c2VpTZ72PTRNfIyx@dpg-dc8870utlv9c73enh020-a/amp_platform_db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = os.environ.get('UPLOAD_FOLDER', '/tmp/uploads')
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
@@ -20,6 +21,8 @@ app.config['MAIL_PORT'] = 587
 app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME', '')
 app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD', '')
 app.config['MAIL_FROM'] = os.environ.get('MAIL_FROM', 'noreply@amp.tn')
+
+stripe.api_key = os.environ.get('STRIPE_SECRET_KEY', '')
 
 db = SQLAlchemy(app)
 login_manager = LoginManager(app)
@@ -35,6 +38,7 @@ class User(UserMixin, db.Model):
     phone = db.Column(db.String(20))
     tier = db.Column(db.String(20), default='small')
     is_admin = db.Column(db.Boolean, default=False)
+    stripe_account_id = db.Column(db.String(100))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class Clip(db.Model):
@@ -332,6 +336,31 @@ def toggle_clip(clip_id):
     clip.is_active = not clip.is_active
     db.session.commit()
     return redirect(url_for('admin'))
+
+@app.route('/connect_stripe')
+@login_required
+def connect_stripe():
+    if current_user.is_admin:
+        return redirect(url_for('admin'))
+    if not stripe.api_key:
+        flash('Stripe is not configured yet.')
+        return redirect(url_for('profile'))
+    if not current_user.stripe_account_id:
+        account = stripe.Account.create(
+            type='express',
+            country='US',
+            email=current_user.email,
+            capabilities={'transfers': {'requested': True}}
+        )
+        current_user.stripe_account_id = account.id
+        db.session.commit()
+    account_link = stripe.AccountLink.create(
+        account=current_user.stripe_account_id,
+        refresh_url='https://amp-platform.onrender.com/connect_stripe',
+        return_url='https://amp-platform.onrender.com/profile',
+        type='account_onboarding'
+    )
+    return redirect(account_link.url)
 
 if __name__ == '__main__':
     app.run(debug=True)
