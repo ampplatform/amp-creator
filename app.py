@@ -345,22 +345,26 @@ def connect_stripe():
     if not stripe.api_key:
         flash('Stripe is not configured yet.')
         return redirect(url_for('profile'))
-    if not current_user.stripe_account_id:
-        account = stripe.Account.create(
-            type='express',
-            country='US',
-            email=current_user.email,
-            capabilities={'transfers': {'requested': True}}
+    try:
+        if not current_user.stripe_account_id:
+            account = stripe.Account.create(
+                type='express',
+                country='US',
+                email=current_user.email,
+                capabilities={'transfers': {'requested': True}}
+            )
+            current_user.stripe_account_id = account.id
+            db.session.commit()
+        account_link = stripe.AccountLink.create(
+            account=current_user.stripe_account_id,
+            refresh_url='https://amp-platform.onrender.com/connect_stripe',
+            return_url='https://amp-platform.onrender.com/profile',
+            type='account_onboarding'
         )
-        current_user.stripe_account_id = account.id
-        db.session.commit()
-    account_link = stripe.AccountLink.create(
-        account=current_user.stripe_account_id,
-        refresh_url='https://amp-platform.onrender.com/connect_stripe',
-        return_url='https://amp-platform.onrender.com/profile',
-        type='account_onboarding'
-    )
-    return redirect(account_link.url)
+        return redirect(account_link.url)
+    except Exception as e:
+        flash(f'Stripe error: {str(e)}')
+        return redirect(url_for('profile'))
 
 if __name__ == '__main__':
     app.run(debug=True)
