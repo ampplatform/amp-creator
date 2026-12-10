@@ -37,8 +37,20 @@
 <div class="card">
     <strong>{{ creator.name or 'No name' }}</strong>
     <span class="badge" style="background: {% if creator.tier == 'large' %}#dbeafe{% else %}#f1f5f9{% endif %}; color: #334155; margin-left: 8px;">{{ creator.tier | upper }}</span>
+    {% if creator.stripe_account_id %}
+    <span class="badge" style="background: #dcfce7; color: #166534; margin-left: 8px;">STRIPE CONNECTED</span>
+    {% else %}
+    <span class="badge" style="background: #fee2e2; color: #991b1b; margin-left: 8px;">NO STRIPE</span>
+    {% endif %}
     <div class="meta">{{ creator.email }}{% if creator.phone %} · {{ creator.phone }}{% endif %}</div>
     <div class="meta">{{ creator.claims | length }} claims</div>
+    {% if creator.stripe_account_id %}
+    <form method="POST" action="{{ url_for('pay_creator', user_id=creator.id) }}" style="margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+        <input type="number" name="amount" step="0.01" min="1" placeholder="Amount ($ )" required style="padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; width: 120px;">
+        <input type="text" name="note" placeholder="Note (optional)" style="padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; flex: 1; min-width: 150px;">
+        <button type="submit" class="btn">Pay Creator</button>
+    </form>
+    {% endif %}
 </div>
 {% else %}<p>No creators yet.</p>{% endfor %}
 {% endblock %}
