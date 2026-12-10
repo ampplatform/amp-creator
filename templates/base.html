@@ -8,8 +8,7 @@
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; color: #1e293b; line-height: 1.5; }
         .nav { background: #0f172a; color: white; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; }
-        .nav-brand { font-weight: 700; font-size: 22px; letter-spacing: -0.5px; }
-        .nav-brand span { color: #60a5fa; }
+        .nav-brand { display: flex; align-items: center; }
         .nav-links a { color: #cbd5e1; text-decoration: none; margin-left: 24px; font-size: 14px; }
         .nav-links a:hover { color: white; }
         .container { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
@@ -35,7 +34,11 @@
 </head>
 <body>
     <nav class="nav">
-        <div class="nav-brand">AMP<span>.</span></div>
+        <div class="nav-brand">
+            <svg width="48" height="20" viewBox="0 0 120 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5 12 L60 28 L115 12 L60 22 Z" fill="#60a5fa"/>
+            </svg>
+        </div>
         <div class="nav-links">
             {% if current_user.is_authenticated %}
                 {% if current_user.is_admin %}
