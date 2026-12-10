@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Assign Creators to: {{ clip.title }}</h2>
+<p style="color: #64748b;">Check any creators you want to add. Already assigned creators stay assigned.</p>
+
+<form method="POST">
+    <div style="background: #f8fafc; padding: 16px; border-radius: 8px; max-height: 400px; overflow-y: auto; margin: 16px 0;">
+        {% for creator in all_creators %}
+        <label style="display: flex; align-items: center; gap: 10px; padding: 6px 0; font-weight: normal;">
+            <input type="checkbox" name="creators" value="{{ creator.id }}" {% if creator in clip.assigned_creators %}checked disabled{% endif %}>
+            <span>{{ creator.name or creator.email }} <span style="color: #94a3b8;">({{ creator.tier }})</span>
+            {% if creator in clip.assigned_creators %}<span style="color: #166534; font-size: 13px;"> — already assigned</span>{% endif %}
+            </span>
+        </label>
+        {% endfor %}
+    </div>
+    <button type="submit" class="btn">Add Selected Creators</button>
+    <a href="{{ url_for('admin') }}" class="btn btn-secondary">Back</a>
+</form>
+{% endblock %}

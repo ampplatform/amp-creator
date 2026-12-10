@@ -25,9 +25,17 @@
 {% for clip in clips %}
 <div class="card">
     <h3>{{ clip.title }} {% if not clip.is_active %}<span style="color: #94a3b8; font-weight: 400;">(Inactive)</span>{% endif %}</h3>
-    <div class="meta">{{ clip.created_at.strftime('%b %d') }} · {{ clip.claims | length }} claims</div>
+    <div class="meta">{{ clip.created_at.strftime('%b %d') }} · {{ clip.claims | length }} claims · {{ clip.assigned_creators | length }} creators can see it</div>
+    {% if clip.assigned_creators %}
+    <div class="meta" style="margin-top: 4px;">Assigned: 
+        {% for c in clip.assigned_creators %}
+            {{ c.name or c.email }}{% if not loop.last %}, {% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
     <div style="margin-top: 12px;">
-        <a href="{{ url_for('toggle_clip', clip_id=clip.id) }}" class="btn btn-outline">{{ 'Activate' if not clip.is_active else 'Deactivate' }}</a>
+        <a href="{{ url_for('assign_creators', clip_id=clip.id) }}" class="btn btn-outline">Add More Creators</a>
+        <a href="{{ url_for('toggle_clip', clip_id=clip.id) }}" class="btn btn-outline" style="margin-left: 8px;">{{ 'Activate' if not clip.is_active else 'Deactivate' }}</a>
     </div>
 </div>
 {% else %}<p>No clips yet.</p>{% endfor %}
@@ -46,7 +54,7 @@
     <div class="meta">{{ creator.claims | length }} claims</div>
     {% if creator.stripe_account_id %}
     <form method="POST" action="{{ url_for('pay_creator', user_id=creator.id) }}" style="margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-        <input type="number" name="amount" step="0.01" min="1" placeholder="Amount ($ )" required style="padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; width: 120px;">
+        <input type="number" name="amount" step="0.01" min="1" placeholder="Amount ($)" required style="padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; width: 120px;">
         <input type="text" name="note" placeholder="Note (optional)" style="padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; flex: 1; min-width: 150px;">
         <button type="submit" class="btn">Pay Creator</button>
     </form>

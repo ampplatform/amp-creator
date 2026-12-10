@@ -30,6 +30,12 @@ login_manager.login_view = 'login'
 
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
+# Association table: which creators can see which clips
+clip_creators = db.Table('clip_creators',
+    db.Column('clip_id', db.Integer, db.ForeignKey('clip.id'), primary_key=True),
+    db.Column('user_id', db.Integer, db.ForeignKey('user.id'), primary_key=True)
+)
+
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(120), unique=True, nullable=False)
@@ -55,6 +61,7 @@ class Clip(db.Model):
     deadline = db.Column(db.String(100))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     is_active = db.Column(db.Boolean, default=True)
+    assigned_creators = db.relationship('User', secondary=clip_creators, backref='assigned_clips')
 
 class Claim(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -179,7 +186,11 @@ def change_password():
 def dashboard():
     if current_user.is_admin:
         return redirect(url_for('admin'))
-    clips = Clip.query.filter_by(is_active=True).order_by(Clip.created_at.desc()).all()
+    # Only show clips assigned to this creator
+    clips = Clip.query.filter(
+        Clip.is_active == True,
+        Clip.assigned_creators.any(id=current_user.id)
+    ).order_by(Clip.created_at.desc()).all()
     claimed_ids = [c.clip_id for c in current_user.claims]
     return render_template('dashboard.html', clips=clips, claimed_ids=claimed_ids)
 
@@ -194,6 +205,11 @@ def performance():
 @app.route('/claim/<int:clip_id>', methods=['POST'])
 @login_required
 def claim_clip(clip_id):
+    # Only allow claim if assigned
+    clip = Clip.query.get_or_404(clip_id)
+    if current_user not in clip.assigned_creators:
+        flash('This clip is not assigned to you.')
+        return redirect(url_for('dashboard'))
     existing = Claim.query.filter_by(user_id=current_user.id, clip_id=clip_id).first()
     if not existing:
         claim = Claim(user_id=current_user.id, clip_id=clip_id, status='claimed')
@@ -261,6 +277,7 @@ def update_metrics(claim_id):
 def add_clip():
     if not current_user.is_admin:
         return redirect(url_for('dashboard'))
+    creators = User.query.filter_by(is_admin=False).order_by(User.name).all()
     if request.method == 'POST':
         title = request.form.get('title')
         description = request.form.get('description')
@@ -271,6 +288,7 @@ def add_clip():
         tracking_link = request.form.get('tracking_link')
         pay_rate = request.form.get('pay_rate')
         deadline = request.form.get('deadline')
+        selected_ids = request.form.getlist('creators')
         video = request.files.get('video')
         filename = None
         if video and video.filename:
@@ -288,20 +306,44 @@ def add_clip():
             pay_rate=pay_rate,
             deadline=deadline
         )
+        # Assign selected creators
+        for uid in selected_ids:
+            user = User.query.get(int(uid))
+            if user and not user.is_admin:
+                clip.assigned_creators.append(user)
         db.session.add(clip)
         db.session.commit()
-        creators = User.query.filter_by(is_admin=False).all()
+        # Optional: notify only assigned creators
         notified = 0
-        for creator in creators:
+        for creator in clip.assigned_creators:
             if send_email(
                 creator.email,
                 f'New clip available: {title}',
-                f'A new clip is ready on AMP.\n\nTitle: {title}\n\nLog in to claim it: https://amp-platform.onrender.com'
+                f'A new clip has been assigned to you on AMP.\n\nTitle: {title}\n\nLog in to claim it: https://amp-platform.onrender.com'
             ):
                 notified += 1
-        flash(f'Clip added. {notified} creators notified.')
+        flash(f'Clip added and assigned to {len(clip.assigned_creators)} creators. {notified} notified.')
         return redirect(url_for('admin'))
-    return render_template('add_clip.html')
+    return render_template('add_clip.html', creators=creators)
+
+@app.route('/admin/clip/<int:clip_id>/assign', methods=['GET', 'POST'])
+@login_required
+def assign_creators(clip_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    clip = Clip.query.get_or_404(clip_id)
+    all_creators = User.query.filter_by(is_admin=False).order_by(User.name).all()
+    if request.method == 'POST':
+        selected_ids = [int(x) for x in request.form.getlist('creators')]
+        # Add any newly selected creators (don't remove existing)
+        for uid in selected_ids:
+            user = User.query.get(uid)
+            if user and user not in clip.assigned_creators and not user.is_admin:
+                clip.assigned_creators.append(user)
+        db.session.commit()
+        flash(f'Updated creators who can see "{clip.title}".')
+        return redirect(url_for('admin'))
+    return render_template('assign_creators.html', clip=clip, all_creators=all_creators)
 
 @app.route('/admin/add_creator', methods=['GET', 'POST'])
 @login_required

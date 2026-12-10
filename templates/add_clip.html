@@ -15,7 +15,21 @@
     <label>Pay Rate</label><input type="text" name="pay_rate">
     <label>Deadline</label><input type="text" name="deadline">
     <label>Video File</label><input type="file" name="video" accept="video/*">
-    <button type="submit" class="btn" style="margin-top: 15px;">Add Clip</button>
+
+    <label style="margin-top: 24px; font-weight: 600;">Who can see this clip?</label>
+    <p style="font-size: 14px; color: #64748b; margin: 4px 0 12px;">Only the creators you select will see this clip on their dashboard.</p>
+    <div style="background: #f8fafc; padding: 16px; border-radius: 8px; max-height: 300px; overflow-y: auto;">
+        {% for creator in creators %}
+        <label style="display: flex; align-items: center; gap: 10px; padding: 6px 0; font-weight: normal;">
+            <input type="checkbox" name="creators" value="{{ creator.id }}">
+            <span>{{ creator.name or creator.email }} <span style="color: #94a3b8;">({{ creator.tier }})</span></span>
+        </label>
+        {% else %}
+        <p>No creators yet. Add some first.</p>
+        {% endfor %}
+    </div>
+
+    <button type="submit" class="btn" style="margin-top: 20px;">Add Clip</button>
     <a href="{{ url_for('admin') }}" class="btn btn-secondary">Cancel</a>
 </form>
 {% endblock %}
