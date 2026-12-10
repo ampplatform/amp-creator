@@ -70,6 +70,15 @@ class Claim(db.Model):
     user = db.relationship('User', backref='claims')
     clip = db.relationship('Clip', backref='claims')
 
+class Payment(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    amount_cents = db.Column(db.Integer, nullable=False)
+    stripe_transfer_id = db.Column(db.String(100))
+    note = db.Column(db.String(300))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    user = db.relationship('User', backref='payments')
+
 @login_manager.user_loader
 def load_user(user_id):
     return User.query.get(int(user_id))
@@ -321,6 +330,41 @@ def add_creator():
             flash(f'Creator {email} added ({tier}).')
             return redirect(url_for('admin'))
     return render_template('add_creator.html')
+
+@app.route('/admin/pay/<int:user_id>', methods=['POST'])
+@login_required
+def pay_creator(user_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    creator = User.query.get_or_404(user_id)
+    if not creator.stripe_account_id:
+        flash('This creator has not connected a Stripe account yet.')
+        return redirect(url_for('admin'))
+    try:
+        amount_dollars = float(request.form.get('amount', 0))
+        amount_cents = int(amount_dollars * 100)
+        if amount_cents <= 0:
+            flash('Enter a valid amount.')
+            return redirect(url_for('admin'))
+        note = request.form.get('note', '') or f'Payment from AMP'
+        transfer = stripe.Transfer.create(
+            amount=amount_cents,
+            currency='usd',
+            destination=creator.stripe_account_id,
+            description=note
+        )
+        payment = Payment(
+            user_id=creator.id,
+            amount_cents=amount_cents,
+            stripe_transfer_id=transfer.id,
+            note=note
+        )
+        db.session.add(payment)
+        db.session.commit()
+        flash(f'Sent ${amount_dollars:.2f} to {creator.name or creator.email}. Transfer ID: {transfer.id}')
+    except Exception as e:
+        flash(f'Payment failed: {str(e)}')
+    return redirect(url_for('admin'))
 
 @app.route('/uploads/<filename>')
 @login_required
