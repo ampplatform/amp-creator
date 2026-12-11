@@ -30,7 +30,6 @@ login_manager.login_view = 'login'
 
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
-# Association table: which creators can see which clips
 clip_creators = db.Table('clip_creators',
     db.Column('clip_id', db.Integer, db.ForeignKey('clip.id'), primary_key=True),
     db.Column('user_id', db.Integer, db.ForeignKey('user.id'), primary_key=True)
@@ -48,7 +47,6 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     def stripe_status(self):
-        """Returns 'connected', 'pending', or 'none' based on actual Stripe account state."""
         if not self.stripe_account_id or not stripe.api_key:
             return 'none'
         try:
@@ -259,16 +257,18 @@ def admin():
 def admin_report():
     if not current_user.is_admin:
         return redirect(url_for('dashboard'))
-    posts = Claim.query.filter(Claim.status == 'posted').order_by(Claim.posted_at.desc()).all()
+    all_claims = Claim.query.order_by(Claim.claimed_at.desc()).all()
+    posts = [c for c in all_claims if c.status == 'posted']
+    total_claims = len(all_claims)
+    total_posts = len(posts)
     total_views = sum(p.views or 0 for p in posts)
     total_likes = sum(p.likes or 0 for p in posts)
-    total_posts = len(posts)
-    unique_creators = len(set(p.user_id for p in posts))
+    unique_creators = len(set(c.user_id for c in all_claims))
     by_platform = {}
     for p in posts:
         plat = p.platform or 'Unknown'
         by_platform[plat] = by_platform.get(plat, 0) + (p.views or 0)
-    return render_template('report.html', posts=posts, total_views=total_views, total_likes=total_likes, total_posts=total_posts, unique_creators=unique_creators, by_platform=by_platform)
+    return render_template('report.html', all_claims=all_claims, total_claims=total_claims, total_posts=total_posts, total_views=total_views, total_likes=total_likes, unique_creators=unique_creators, by_platform=by_platform)
 
 @app.route('/admin/update_metrics/<int:claim_id>', methods=['POST'])
 @login_required
@@ -440,7 +440,7 @@ def pay_creator(user_id):
         if amount_cents <= 0:
             flash('Enter a valid amount.')
             return redirect(url_for('admin'))
-        note = request.form.get('note', '') or f'Payment from AMP'
+        note = request.form.get('note', '') or 'Payment from AMP'
         transfer = stripe.Transfer.create(
             amount=amount_cents,
             currency='usd',
