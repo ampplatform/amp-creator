@@ -3,6 +3,20 @@
 <h1>Claims & Views</h1>
 <p><a href="{{ url_for('admin') }}" class="btn btn-outline">Back to Dashboard</a></p>
 
+<form method="GET" style="margin: 16px 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+    <label style="margin: 0;">Filter by campaign:</label>
+    <select name="campaign_id" onchange="this.form.submit()" style="padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <option value="">All campaigns</option>
+        {% for campaign in campaigns %}
+        <option value="{{ campaign.id }}" {% if selected_campaign and selected_campaign.id == campaign.id %}selected{% endif %}>{{ campaign.name }}</option>
+        {% endfor %}
+    </select>
+</form>
+
+{% if selected_campaign %}
+<p style="color: #64748b; font-size: 14px;">Showing claims for: <strong>{{ selected_campaign.name }}</strong></p>
+{% endif %}
+
 <div style="display: flex; gap: 16px; margin: 24px 0; flex-wrap: wrap;">
     <div class="card" style="flex: 1; min-width: 140px; text-align: center;">
         <div style="font-size: 28px; font-weight: 700;">{{ total_claims }}</div>
@@ -34,7 +48,7 @@
 </div>
 {% endif %}
 
-<h2>All Claims</h2>
+<h2>Claims</h2>
 <p style="color: #64748b; font-size: 14px;">Update views and likes for posted clips. Totals update automatically.</p>
 
 {% for claim in all_claims %}
@@ -47,7 +61,7 @@
         </div>
         <div class="meta">{{ claim.claimed_at.strftime('%b %d') }}</div>
     </div>
-    <div class="meta" style="margin-top: 6px;">{{ claim.clip.title }}</div>
+    <div class="meta" style="margin-top: 6px;">{{ claim.clip.title }}{% if claim.clip.campaign %} <span style="color: #94a3b8;">· {{ claim.clip.campaign.name }}</span>{% endif %}</div>
     {% if claim.post_url %}
     <div class="meta" style="margin-top: 4px;"><a href="{{ claim.post_url }}" target="_blank" style="color: #0f172a;">View post</a></div>
     {% endif %}
