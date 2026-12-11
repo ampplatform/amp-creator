@@ -52,6 +52,12 @@
     {% endif %}
     <div class="meta">{{ creator.email }}{% if creator.phone %} · {{ creator.phone }}{% endif %}</div>
     <div class="meta">{{ creator.claims | length }} claims</div>
+    <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+        <a href="{{ url_for('edit_creator', user_id=creator.id) }}" class="btn btn-outline">Edit</a>
+        <form method="POST" action="{{ url_for('delete_creator', user_id=creator.id) }}" style="display: inline;" onsubmit="return confirm('Delete this creator? This cannot be undone.');">
+            <button type="submit" class="btn btn-outline" style="color: #dc2626; border-color: #fecaca;">Delete</button>
+        </form>
+    </div>
     {% if creator.stripe_account_id %}
     <form method="POST" action="{{ url_for('pay_creator', user_id=creator.id) }}" style="margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
         <input type="number" name="amount" step="0.01" min="1" placeholder="Amount ($)" required style="padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; width: 120px;">
