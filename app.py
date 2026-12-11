@@ -60,6 +60,15 @@ class User(UserMixin, db.Model):
         except Exception:
             return 'pending'
 
+class Campaign(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False)
+    client = db.Column(db.String(200))
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    is_active = db.Column(db.Boolean, default=True)
+    clips = db.relationship('Clip', backref='campaign', lazy=True)
+
 class Clip(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
@@ -74,6 +83,7 @@ class Clip(db.Model):
     deadline = db.Column(db.String(100))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     is_active = db.Column(db.Boolean, default=True)
+    campaign_id = db.Column(db.Integer, db.ForeignKey('campaign.id'))
     assigned_creators = db.relationship('User', secondary=clip_creators, backref='assigned_clips')
 
 class Claim(db.Model):
@@ -250,14 +260,24 @@ def admin():
     clips = Clip.query.order_by(Clip.created_at.desc()).all()
     creators = User.query.filter_by(is_admin=False).all()
     recent_claims = Claim.query.order_by(Claim.claimed_at.desc()).limit(20).all()
-    return render_template('admin.html', clips=clips, creators=creators, recent_claims=recent_claims)
+    campaigns = Campaign.query.order_by(Campaign.created_at.desc()).all()
+    return render_template('admin.html', clips=clips, creators=creators, recent_claims=recent_claims, campaigns=campaigns)
 
 @app.route('/admin/report')
 @login_required
 def admin_report():
     if not current_user.is_admin:
         return redirect(url_for('dashboard'))
-    all_claims = Claim.query.order_by(Claim.claimed_at.desc()).all()
+    campaign_id = request.args.get('campaign_id', type=int)
+    campaigns = Campaign.query.order_by(Campaign.name).all()
+    query = Claim.query
+    selected_campaign = None
+    if campaign_id:
+        selected_campaign = Campaign.query.get(campaign_id)
+        if selected_campaign:
+            clip_ids = [c.id for c in selected_campaign.clips]
+            query = query.filter(Claim.clip_id.in_(clip_ids))
+    all_claims = query.order_by(Claim.claimed_at.desc()).all()
     posts = [c for c in all_claims if c.status == 'posted']
     total_claims = len(all_claims)
     total_posts = len(posts)
@@ -268,7 +288,7 @@ def admin_report():
     for p in posts:
         plat = p.platform or 'Unknown'
         by_platform[plat] = by_platform.get(plat, 0) + (p.views or 0)
-    return render_template('report.html', all_claims=all_claims, total_claims=total_claims, total_posts=total_posts, total_views=total_views, total_likes=total_likes, unique_creators=unique_creators, by_platform=by_platform)
+    return render_template('report.html', all_claims=all_claims, total_claims=total_claims, total_posts=total_posts, total_views=total_views, total_likes=total_likes, unique_creators=unique_creators, by_platform=by_platform, campaigns=campaigns, selected_campaign=selected_campaign)
 
 @app.route('/admin/update_metrics/<int:claim_id>', methods=['POST'])
 @login_required
@@ -283,7 +303,25 @@ def update_metrics(claim_id):
         pass
     db.session.commit()
     flash('Metrics updated.')
-    return redirect(url_for('admin_report'))
+    return redirect(request.referrer or url_for('admin_report'))
+
+@app.route('/admin/campaigns', methods=['GET', 'POST'])
+@login_required
+def manage_campaigns():
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    if request.method == 'POST':
+        name = request.form.get('name')
+        client = request.form.get('client')
+        notes = request.form.get('notes')
+        if name:
+            campaign = Campaign(name=name, client=client, notes=notes)
+            db.session.add(campaign)
+            db.session.commit()
+            flash(f'Campaign "{name}" created.')
+        return redirect(url_for('manage_campaigns'))
+    campaigns = Campaign.query.order_by(Campaign.created_at.desc()).all()
+    return render_template('campaigns.html', campaigns=campaigns)
 
 @app.route('/admin/add_clip', methods=['GET', 'POST'])
 @login_required
@@ -291,6 +329,7 @@ def add_clip():
     if not current_user.is_admin:
         return redirect(url_for('dashboard'))
     creators = User.query.filter_by(is_admin=False).order_by(User.name).all()
+    campaigns = Campaign.query.filter_by(is_active=True).order_by(Campaign.name).all()
     if request.method == 'POST':
         title = request.form.get('title')
         description = request.form.get('description')
@@ -301,6 +340,7 @@ def add_clip():
         tracking_link = request.form.get('tracking_link')
         pay_rate = request.form.get('pay_rate')
         deadline = request.form.get('deadline')
+        campaign_id = request.form.get('campaign_id', type=int)
         selected_ids = request.form.getlist('creators')
         video = request.files.get('video')
         filename = None
@@ -317,7 +357,8 @@ def add_clip():
             video_filename=filename,
             tracking_link=tracking_link,
             pay_rate=pay_rate,
-            deadline=deadline
+            deadline=deadline,
+            campaign_id=campaign_id if campaign_id else None
         )
         for uid in selected_ids:
             user = User.query.get(int(uid))
@@ -335,7 +376,7 @@ def add_clip():
                 notified += 1
         flash(f'Clip added and assigned to {len(clip.assigned_creators)} creators. {notified} notified.')
         return redirect(url_for('admin'))
-    return render_template('add_clip.html', creators=creators)
+    return render_template('add_clip.html', creators=creators, campaigns=campaigns)
 
 @app.route('/admin/clip/<int:clip_id>/assign', methods=['GET', 'POST'])
 @login_required
