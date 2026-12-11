@@ -47,6 +47,21 @@ class User(UserMixin, db.Model):
     stripe_account_id = db.Column(db.String(100))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+    def stripe_status(self):
+        """Returns 'connected', 'pending', or 'none' based on actual Stripe account state."""
+        if not self.stripe_account_id or not stripe.api_key:
+            return 'none'
+        try:
+            account = stripe.Account.retrieve(self.stripe_account_id)
+            if account.get('charges_enabled') and account.get('payouts_enabled'):
+                return 'connected'
+            elif account.get('details_submitted'):
+                return 'pending'
+            else:
+                return 'pending'
+        except Exception:
+            return 'pending'
+
 class Clip(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
@@ -186,7 +201,6 @@ def change_password():
 def dashboard():
     if current_user.is_admin:
         return redirect(url_for('admin'))
-    # Only show clips assigned to this creator
     clips = Clip.query.filter(
         Clip.is_active == True,
         Clip.assigned_creators.any(id=current_user.id)
@@ -205,7 +219,6 @@ def performance():
 @app.route('/claim/<int:clip_id>', methods=['POST'])
 @login_required
 def claim_clip(clip_id):
-    # Only allow claim if assigned
     clip = Clip.query.get_or_404(clip_id)
     if current_user not in clip.assigned_creators:
         flash('This clip is not assigned to you.')
@@ -306,14 +319,12 @@ def add_clip():
             pay_rate=pay_rate,
             deadline=deadline
         )
-        # Assign selected creators
         for uid in selected_ids:
             user = User.query.get(int(uid))
             if user and not user.is_admin:
                 clip.assigned_creators.append(user)
         db.session.add(clip)
         db.session.commit()
-        # Optional: notify only assigned creators
         notified = 0
         for creator in clip.assigned_creators:
             if send_email(
@@ -335,7 +346,6 @@ def assign_creators(clip_id):
     all_creators = User.query.filter_by(is_admin=False).order_by(User.name).all()
     if request.method == 'POST':
         selected_ids = [int(x) for x in request.form.getlist('creators')]
-        # Add any newly selected creators (don't remove existing)
         for uid in selected_ids:
             user = User.query.get(uid)
             if user and user not in clip.assigned_creators and not user.is_admin:
@@ -384,7 +394,6 @@ def edit_creator(user_id):
         return redirect(url_for('admin'))
     if request.method == 'POST':
         new_email = request.form.get('email')
-        # Check if email is taken by someone else
         existing = User.query.filter_by(email=new_email).first()
         if existing and existing.id != creator.id:
             flash('That email is already in use by another account.')
@@ -411,8 +420,6 @@ def delete_creator(user_id):
         flash('Cannot delete admin accounts.')
         return redirect(url_for('admin'))
     name = creator.name or creator.email
-    # Claims and payments will cascade or need cleanup depending on DB setup
-    # For now, delete the user (associated claims remain unless we clean them)
     db.session.delete(creator)
     db.session.commit()
     flash(f'Creator {name} deleted.')
@@ -424,8 +431,8 @@ def pay_creator(user_id):
     if not current_user.is_admin:
         return redirect(url_for('dashboard'))
     creator = User.query.get_or_404(user_id)
-    if not creator.stripe_account_id:
-        flash('This creator has not connected a Stripe account yet.')
+    if creator.stripe_status() != 'connected':
+        flash('This creator has not fully connected their Stripe account yet.')
         return redirect(url_for('admin'))
     try:
         amount_dollars = float(request.form.get('amount', 0))
