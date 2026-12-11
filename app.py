@@ -238,7 +238,7 @@ def claim_clip(clip_id):
         db.session.add(claim)
         db.session.commit()
         flash('Clip claimed. Download it and post with the tracking link.')
-    return redirect(url_for('dashboard'))
+    return redirect(url_for('performance'))
 
 @app.route('/mark_posted/<int:clip_id>', methods=['POST'])
 @login_required
