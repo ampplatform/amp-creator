@@ -2,6 +2,14 @@
 {% block content %}
 <h2>Add New Clip</h2>
 <form method="POST" enctype="multipart/form-data">
+    <label>Campaign (optional)</label>
+    <select name="campaign_id" style="width: 100%; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 16px;">
+        <option value="">— No campaign —</option>
+        {% for campaign in campaigns %}
+        <option value="{{ campaign.id }}">{{ campaign.name }}{% if campaign.client %} ({{ campaign.client }}){% endif %}</option>
+        {% endfor %}
+    </select>
+
     <label>Title</label><input type="text" name="title" required>
     <label>Description</label><textarea name="description" rows="3"></textarea>
     <label>Talking Points (optional notes)</label><textarea name="talking_points" rows="3"></textarea>
