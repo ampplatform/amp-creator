@@ -11,7 +11,9 @@ import stripe
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'change-this-to-a-random-secret-key-in-production')
-app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'postgresql+psycopg://amp_platform_db_user:L8HiRGp0txASA0X3c2VpTZ72PTRNfIyx@dpg-dc8870utlv9c73enh020-a/amp_platform_db')
+app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', '').replace('postgres://', 'postgresql+psycopg://', 1)
+if not app.config['SQLALCHEMY_DATABASE_URI']:
+    app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql+psycopg://amp_platform_db_user:L8HiRGp0txASA0X3c2VpTZ72PTRNfIyx@dpg-dc8870utlv9c73enh020-a/amp_platform_db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = os.environ.get('UPLOAD_FOLDER', '/tmp/uploads')
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
@@ -111,7 +113,7 @@ class Payment(db.Model):
 
 @login_manager.user_loader
 def load_user(user_id):
-    return User.query.get(int(user_id))
+    return db.session.get(User, int(user_id))
 
 def send_email(to, subject, body):
     username = app.config['MAIL_USERNAME']
@@ -134,17 +136,21 @@ def send_email(to, subject, body):
         print(f'Email failed to {to}: {e}')
         return False
 
-with app.app_context():
-    db.create_all()
-    if not User.query.filter_by(email='admin@amp.tn').first():
-        admin = User(
-            email='admin@amp.tn',
-            name='Admin',
-            password_hash=generate_password_hash('changeme123'),
-            is_admin=True
-        )
-        db.session.add(admin)
-        db.session.commit()
+@app.before_request
+def ensure_tables():
+    if not hasattr(app, '_tables_created'):
+        with app.app_context():
+            db.create_all()
+            if not User.query.filter_by(email='admin@amp.tn').first():
+                admin = User(
+                    email='admin@amp.tn',
+                    name='Admin',
+                    password_hash=generate_password_hash('changeme123'),
+                    is_admin=True
+                )
+                db.session.add(admin)
+                db.session.commit()
+            app._tables_created = True
 
 @app.route('/')
 def index():
@@ -419,17 +425,20 @@ def add_creator():
     if not current_user.is_admin:
         return redirect(url_for('dashboard'))
     if request.method == 'POST':
-        email = request.form.get('email')
-        name = request.form.get('name')
-        password = request.form.get('password')
-        phone = request.form.get('phone')
+        email = request.form.get('email', '').strip()
+        name = request.form.get('name', '').strip()
+        password = request.form.get('password', '')
+        phone = request.form.get('phone', '').strip()
         tier = request.form.get('tier', 'small')
+        if not email or not password:
+            flash('Email and password are required.')
+            return redirect(url_for('add_creator'))
         if User.query.filter_by(email=email).first():
             flash('Email already exists.')
         else:
             user = User(
                 email=email,
-                name=name,
+                name=name or email.split('@')[0],
                 phone=phone,
                 tier=tier,
                 password_hash=generate_password_hash(password),
