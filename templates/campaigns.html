@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Campaigns</h1>
+<p><a href="{{ url_for('admin') }}" class="btn btn-outline">Back to Dashboard</a></p>
+
+<h2>Create Campaign</h2>
+<form method="POST" style="background: #f8fafc; padding: 16px; border-radius: 8px; margin-bottom: 24px;">
+    <label>Campaign Name</label>
+    <input type="text" name="name" required placeholder="e.g. Hagerty Name ID Q1">
+    <label>Client (optional)</label>
+    <input type="text" name="client" placeholder="e.g. Team Hagerty">
+    <label>Notes (optional)</label>
+    <textarea name="notes" rows="2" placeholder="Internal notes..."></textarea>
+    <button type="submit" class="btn" style="margin-top: 12px;">Create Campaign</button>
+</form>
+
+<h2>Existing Campaigns</h2>
+{% for campaign in campaigns %}
+<div class="card">
+    <strong>{{ campaign.name }}</strong>
+    {% if campaign.client %}<span class="meta" style="margin-left: 8px;">· {{ campaign.client }}</span>{% endif %}
+    <div class="meta">{{ campaign.clips | length }} clips · Created {{ campaign.created_at.strftime('%b %d') }}</div>
+    {% if campaign.notes %}<div class="meta" style="margin-top: 4px;">{{ campaign.notes }}</div>{% endif %}
+    <div style="margin-top: 8px;">
+        <a href="{{ url_for('admin_report', campaign_id=campaign.id) }}" class="btn btn-outline">View Claims & Views</a>
+    </div>
+</div>
+{% else %}
+<p>No campaigns yet.</p>
+{% endfor %}
+{% endblock %}
