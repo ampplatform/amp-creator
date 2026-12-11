@@ -8,7 +8,6 @@ import smtplib
 from email.mime.text import MIMEText
 from datetime import datetime
 import stripe
-import threading
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'change-this-to-a-random-secret-key-in-production')
@@ -120,25 +119,19 @@ def send_email(to, subject, body):
     username = app.config['MAIL_USERNAME']
     password = app.config['MAIL_PASSWORD']
     if not username or not password:
-        print(f'Email not configured. Would send to {to}: {subject}')
-        return False
+        return False, 'Email not configured (MAIL_USERNAME or MAIL_PASSWORD missing)'
     try:
         msg = MIMEText(body)
         msg['Subject'] = subject
         msg['From'] = app.config['MAIL_FROM']
         msg['To'] = to
-        with smtplib.SMTP(app.config['MAIL_SERVER'], app.config['MAIL_PORT'], timeout=10) as server:
+        with smtplib.SMTP(app.config['MAIL_SERVER'], app.config['MAIL_PORT'], timeout=15) as server:
             server.starttls()
             server.login(username, password)
             server.send_message(msg)
-            print(f'Email sent to {to}')
-            return True
+            return True, 'sent'
     except Exception as e:
-        print(f'Email failed to {to}: {e}')
-        return False
-
-def send_email_async(to, subject, body):
-    threading.Thread(target=send_email, args=(to, subject, body), daemon=True).start()
+        return False, str(e)
 
 @app.before_request
 def ensure_tables():
@@ -393,13 +386,15 @@ def add_clip():
                 clip.assigned_creators.append(user)
         db.session.add(clip)
         db.session.commit()
+        results = []
         for creator in clip.assigned_creators:
-            send_email_async(
+            ok, msg = send_email(
                 creator.email,
                 f'New clip available: {title}',
                 f'A new clip has been assigned to you on AMP.\n\nTitle: {title}\n\nLog in to claim it: https://amp-platform.onrender.com'
             )
-        flash(f'Clip added and assigned to {len(clip.assigned_creators)} creators. Emails queued.')
+            results.append(f'{creator.email}: {"sent" if ok else msg}')
+        flash(f'Clip added. Email results: {" | ".join(results) if results else "none"}')
         return redirect(url_for('admin'))
     return render_template('add_clip.html', creators=creators, campaigns=campaigns)
 
@@ -419,13 +414,15 @@ def assign_creators(clip_id):
                 clip.assigned_creators.append(user)
                 newly_added.append(user)
         db.session.commit()
+        results = []
         for creator in newly_added:
-            send_email_async(
+            ok, msg = send_email(
                 creator.email,
                 f'New clip available: {clip.title}',
                 f'A new clip has been assigned to you on AMP.\n\nTitle: {clip.title}\n\nLog in to claim it: https://amp-platform.onrender.com'
             )
-        flash(f'Updated creators who can see "{clip.title}". Emails queued for {len(newly_added)} creators.')
+            results.append(f'{creator.email}: {"sent" if ok else msg}')
+        flash(f'Updated creators. Email results: {" | ".join(results) if results else "none"}')
         return redirect(url_for('admin'))
     return render_template('assign_creators.html', clip=clip, all_creators=all_creators)
 
