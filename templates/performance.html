@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Performance</h1>
-<p>All the clips you've claimed and how they're performing.</p>
+<p>All the clips you've claimed. Download, post, and track them here.</p>
 
 {% if my_claims %}
 {% for claim in my_claims %}
@@ -10,23 +10,48 @@
     <span class="badge badge-{{ claim.status }}">{{ claim.status | upper }}</span>
     {% if claim.platform %}<span class="badge" style="margin-left: 6px;">{{ claim.platform }}</span>{% endif %}
     <div class="meta">Claimed {{ claim.claimed_at.strftime('%b %d, %Y') }}</div>
-    {% if claim.post_url %}
-    <div class="meta" style="margin-top: 8px;">
-        <a href="{{ claim.post_url }}" target="_blank" style="color: #0f172a;">View post</a>
-    </div>
-    {% endif %}
-    {% if claim.status == 'posted' %}
-    <div class="meta" style="margin-top: 8px;">
-        Views: <strong>{{ claim.views or 0 }}</strong> · Likes: <strong>{{ claim.likes or 0 }}</strong>
-    </div>
-    {% else %}
-    <div class="meta" style="margin-top: 8px;">Not posted yet</div>
-    {% endif %}
 
-    {% if claim.status == 'posted' %}
-    <details style="margin-top: 12px;">
-        <summary style="cursor: pointer; color: #0f172a; font-weight: 600;">Add another platform</summary>
-        <form method="POST" action="{{ url_for('add_platform', clip_id=claim.clip.id) }}" style="margin-top: 12px;">
+    {% if claim.status == 'claimed' %}
+        {% if claim.clip.description %}<p style="margin: 12px 0;">{{ claim.clip.description }}</p>{% endif %}
+
+        {% if claim.clip.caption_1 or claim.clip.caption_2 or claim.clip.caption_3 %}
+        <div style="margin: 16px 0;">
+            <strong>Choose a caption:</strong>
+            {% if claim.clip.caption_1 %}
+            <div style="background: #f8fafc; padding: 12px; border-radius: 8px; margin: 10px 0; font-size: 14px;">
+                <div id="caption-{{ claim.id }}-1">{{ claim.clip.caption_1 | replace('\n', '<br>') | safe }}</div>
+                <button type="button" class="btn btn-outline" onclick="copyCaption({{ claim.id }}, 1)" style="margin-top: 8px;">Copy Caption 1</button>
+            </div>
+            {% endif %}
+            {% if claim.clip.caption_2 %}
+            <div style="background: #f8fafc; padding: 12px; border-radius: 8px; margin: 10px 0; font-size: 14px;">
+                <div id="caption-{{ claim.id }}-2">{{ claim.clip.caption_2 | replace('\n', '<br>') | safe }}</div>
+                <button type="button" class="btn btn-outline" onclick="copyCaption({{ claim.id }}, 2)" style="margin-top: 8px;">Copy Caption 2</button>
+            </div>
+            {% endif %}
+            {% if claim.clip.caption_3 %}
+            <div style="background: #f8fafc; padding: 12px; border-radius: 8px; margin: 10px 0; font-size: 14px;">
+                <div id="caption-{{ claim.id }}-3">{{ claim.clip.caption_3 | replace('\n', '<br>') | safe }}</div>
+                <button type="button" class="btn btn-outline" onclick="copyCaption({{ claim.id }}, 3)" style="margin-top: 8px;">Copy Caption 3</button>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if claim.clip.tracking_link %}
+        <p style="margin-top: 12px; font-size: 14px;">
+            <strong>Tracking link:</strong> <span id="link-{{ claim.id }}">{{ claim.clip.tracking_link }}</span>
+            <button type="button" class="btn btn-outline" onclick="copyLink({{ claim.id }})" style="margin-left: 8px; padding: 6px 12px;">Copy Link</button>
+        </p>
+        {% endif %}
+
+        <div style="margin-top: 16px;">
+            {% if claim.clip.video_filename %}
+            <a href="{{ url_for('uploaded_file', filename=claim.clip.video_filename) }}" class="btn" download style="margin-right: 8px;">Download Video</a>
+            {% endif %}
+        </div>
+
+        <form method="POST" action="{{ url_for('mark_posted', clip_id=claim.clip.id) }}" style="margin-top: 16px;">
             <label style="font-size: 13px; color: #64748b;">Post URL</label>
             <input type="url" name="post_url" placeholder="https://..." style="width: 100%; padding: 10px; margin: 4px 0 10px; border: 1px solid #e2e8f0; border-radius: 8px;" required>
             <label style="font-size: 13px; color: #64748b;">Platform</label>
@@ -37,9 +62,35 @@
                 <option value="TikTok">TikTok</option>
                 <option value="YouTube">YouTube</option>
             </select>
-            <button type="submit" class="btn" style="margin-top: 8px;">Add Post</button>
+            <button type="submit" class="btn btn-success" style="margin-top: 10px;">Mark as Posted</button>
         </form>
-    </details>
+
+    {% else %}
+        {% if claim.post_url %}
+        <div class="meta" style="margin-top: 8px;">
+            <a href="{{ claim.post_url }}" target="_blank" style="color: #0f172a;">View post</a>
+        </div>
+        {% endif %}
+        <div class="meta" style="margin-top: 8px;">
+            Views: <strong>{{ claim.views or 0 }}</strong> · Likes: <strong>{{ claim.likes or 0 }}</strong>
+        </div>
+
+        <details style="margin-top: 12px;">
+            <summary style="cursor: pointer; color: #0f172a; font-weight: 600;">Add another platform</summary>
+            <form method="POST" action="{{ url_for('add_platform', clip_id=claim.clip.id) }}" style="margin-top: 12px;">
+                <label style="font-size: 13px; color: #64748b;">Post URL</label>
+                <input type="url" name="post_url" placeholder="https://..." style="width: 100%; padding: 10px; margin: 4px 0 10px; border: 1px solid #e2e8f0; border-radius: 8px;" required>
+                <label style="font-size: 13px; color: #64748b;">Platform</label>
+                <select name="platform" style="width: 100%; padding: 10px; margin: 4px 0 10px; border: 1px solid #e2e8f0; border-radius: 8px;" required>
+                    <option value="X">X</option>
+                    <option value="Instagram">Instagram</option>
+                    <option value="Facebook">Facebook</option>
+                    <option value="TikTok">TikTok</option>
+                    <option value="YouTube">YouTube</option>
+                </select>
+                <button type="submit" class="btn" style="margin-top: 8px;">Add Post</button>
+            </form>
+        </details>
     {% endif %}
 </div>
 {% endfor %}
@@ -48,4 +99,16 @@
     <p>You haven't claimed any clips yet. Head over to <a href="{{ url_for('dashboard') }}">Clips</a> to get started.</p>
 </div>
 {% endif %}
+
+<script>
+function copyCaption(id, num) {
+    const el = document.getElementById('caption-' + id + '-' + num);
+    const text = el.innerText.trim();
+    navigator.clipboard.writeText(text).then(() => alert('Caption ' + num + ' copied'));
+}
+function copyLink(id) {
+    const el = document.getElementById('link-' + id);
+    navigator.clipboard.writeText(el.innerText).then(() => alert('Link copied'));
+}
+</script>
 {% endblock %}
