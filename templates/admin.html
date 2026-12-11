@@ -4,6 +4,7 @@
 <p>
     <a href="{{ url_for('add_clip') }}" class="btn">Add Clip</a>
     <a href="{{ url_for('add_creator') }}" class="btn btn-outline" style="margin-left: 8px;">Add Creator</a>
+    <a href="{{ url_for('manage_campaigns') }}" class="btn btn-outline" style="margin-left: 8px;">Campaigns</a>
     <a href="{{ url_for('admin_report') }}" class="btn btn-outline" style="margin-left: 8px;">Claims & Views</a>
 </p>
 
@@ -25,7 +26,7 @@
 {% for clip in clips %}
 <div class="card">
     <h3>{{ clip.title }} {% if not clip.is_active %}<span style="color: #94a3b8; font-weight: 400;">(Inactive)</span>{% endif %}</h3>
-    <div class="meta">{{ clip.created_at.strftime('%b %d') }} · {{ clip.claims | length }} claims · {{ clip.assigned_creators | length }} creators can see it</div>
+    <div class="meta">{{ clip.created_at.strftime('%b %d') }} · {{ clip.claims | length }} claims · {{ clip.assigned_creators | length }} creators can see it{% if clip.campaign %} · {{ clip.campaign.name }}{% endif %}</div>
     {% if clip.assigned_creators %}
     <div class="meta" style="margin-top: 4px;">Assigned: 
         {% for c in clip.assigned_creators %}
