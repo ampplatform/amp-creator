@@ -8,10 +8,11 @@
 <div class="card">
     <h3>{{ claim.clip.title }}</h3>
     <span class="badge badge-{{ claim.status }}">{{ claim.status | upper }}</span>
+    {% if claim.platform %}<span class="badge" style="margin-left: 6px;">{{ claim.platform }}</span>{% endif %}
     <div class="meta">Claimed {{ claim.claimed_at.strftime('%b %d, %Y') }}</div>
     {% if claim.post_url %}
     <div class="meta" style="margin-top: 8px;">
-        {{ claim.platform or 'Posted' }} · <a href="{{ claim.post_url }}" target="_blank" style="color: #0f172a;">View post</a>
+        <a href="{{ claim.post_url }}" target="_blank" style="color: #0f172a;">View post</a>
     </div>
     {% endif %}
     {% if claim.status == 'posted' %}
@@ -20,6 +21,25 @@
     </div>
     {% else %}
     <div class="meta" style="margin-top: 8px;">Not posted yet</div>
+    {% endif %}
+
+    {% if claim.status == 'posted' %}
+    <details style="margin-top: 12px;">
+        <summary style="cursor: pointer; color: #0f172a; font-weight: 600;">Add another platform</summary>
+        <form method="POST" action="{{ url_for('add_platform', clip_id=claim.clip.id) }}" style="margin-top: 12px;">
+            <label style="font-size: 13px; color: #64748b;">Post URL</label>
+            <input type="url" name="post_url" placeholder="https://..." style="width: 100%; padding: 10px; margin: 4px 0 10px; border: 1px solid #e2e8f0; border-radius: 8px;" required>
+            <label style="font-size: 13px; color: #64748b;">Platform</label>
+            <select name="platform" style="width: 100%; padding: 10px; margin: 4px 0 10px; border: 1px solid #e2e8f0; border-radius: 8px;" required>
+                <option value="X">X</option>
+                <option value="Instagram">Instagram</option>
+                <option value="Facebook">Facebook</option>
+                <option value="TikTok">TikTok</option>
+                <option value="YouTube">YouTube</option>
+            </select>
+            <button type="submit" class="btn" style="margin-top: 8px;">Add Post</button>
+        </form>
+    </details>
     {% endif %}
 </div>
 {% endfor %}
