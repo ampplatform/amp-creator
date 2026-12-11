@@ -1,23 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Campaign Report</h1>
+<h1>Claims & Views</h1>
 <p><a href="{{ url_for('admin') }}" class="btn btn-outline">Back to Dashboard</a></p>
 
 <div style="display: flex; gap: 16px; margin: 24px 0; flex-wrap: wrap;">
-    <div class="card" style="flex: 1; min-width: 160px; text-align: center;">
-        <div style="font-size: 32px; font-weight: 700;">{{ total_views | default(0) }}</div>
+    <div class="card" style="flex: 1; min-width: 140px; text-align: center;">
+        <div style="font-size: 28px; font-weight: 700;">{{ total_claims }}</div>
+        <div class="meta">Total Claims</div>
+    </div>
+    <div class="card" style="flex: 1; min-width: 140px; text-align: center;">
+        <div style="font-size: 28px; font-weight: 700;">{{ total_posts }}</div>
+        <div class="meta">Posted</div>
+    </div>
+    <div class="card" style="flex: 1; min-width: 140px; text-align: center;">
+        <div style="font-size: 28px; font-weight: 700;">{{ total_views | default(0) }}</div>
         <div class="meta">Total Views</div>
     </div>
-    <div class="card" style="flex: 1; min-width: 160px; text-align: center;">
-        <div style="font-size: 32px; font-weight: 700;">{{ total_likes | default(0) }}</div>
-        <div class="meta">Total Likes</div>
-    </div>
-    <div class="card" style="flex: 1; min-width: 160px; text-align: center;">
-        <div style="font-size: 32px; font-weight: 700;">{{ total_posts }}</div>
-        <div class="meta">Posts</div>
-    </div>
-    <div class="card" style="flex: 1; min-width: 160px; text-align: center;">
-        <div style="font-size: 32px; font-weight: 700;">{{ unique_creators }}</div>
+    <div class="card" style="flex: 1; min-width: 140px; text-align: center;">
+        <div style="font-size: 28px; font-weight: 700;">{{ unique_creators }}</div>
         <div class="meta">Creators</div>
     </div>
 </div>
@@ -28,33 +28,46 @@
     {% for plat, views in by_platform.items() %}
     <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9;">
         <strong>{{ plat }}</strong>
-        <span>{{ views }}</span>
+        <span>{{ views }} views</span>
     </div>
     {% endfor %}
 </div>
 {% endif %}
 
-<h2>All Posts</h2>
-<p style="color: #64748b; font-size: 14px;">Enter views and likes for each post, then save. Totals update automatically.</p>
-{% for post in posts %}
+<h2>All Claims</h2>
+<p style="color: #64748b; font-size: 14px;">Update views and likes for posted clips. Totals update automatically.</p>
+
+{% for claim in all_claims %}
 <div class="card">
-    <strong>{{ post.user.name or post.user.email }}</strong>
-    <span class="badge" style="margin-left: 8px;">{{ post.platform }}</span>
-    <div class="meta" style="margin-top: 6px;">{{ post.clip.title }}</div>
-    {% if post.post_url %}<div class="meta"><a href="{{ post.post_url }}" target="_blank" style="color: #0f172a;">View post</a></div>{% endif %}
-    <form method="POST" action="{{ url_for('update_metrics', claim_id=post.id) }}" style="margin-top: 12px; display: flex; gap: 10px; align-items: flex-end;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px;">
+        <div>
+            <strong>{{ claim.user.name or claim.user.email }}</strong>
+            <span class="badge badge-{{ claim.status }}" style="margin-left: 8px;">{{ claim.status | upper }}</span>
+            {% if claim.platform %}<span class="badge" style="margin-left: 4px;">{{ claim.platform }}</span>{% endif %}
+        </div>
+        <div class="meta">{{ claim.claimed_at.strftime('%b %d') }}</div>
+    </div>
+    <div class="meta" style="margin-top: 6px;">{{ claim.clip.title }}</div>
+    {% if claim.post_url %}
+    <div class="meta" style="margin-top: 4px;"><a href="{{ claim.post_url }}" target="_blank" style="color: #0f172a;">View post</a></div>
+    {% endif %}
+    {% if claim.status == 'posted' %}
+    <form method="POST" action="{{ url_for('update_metrics', claim_id=claim.id) }}" style="margin-top: 12px; display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;">
         <div>
             <label style="font-size: 12px; color: #64748b;">Views</label>
-            <input type="number" name="views" value="{{ post.views or 0 }}" style="width: 120px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 8px;">
+            <input type="number" name="views" value="{{ claim.views or 0 }}" style="width: 100px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 8px;">
         </div>
         <div>
             <label style="font-size: 12px; color: #64748b;">Likes</label>
-            <input type="number" name="likes" value="{{ post.likes or 0 }}" style="width: 120px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 8px;">
+            <input type="number" name="likes" value="{{ claim.likes or 0 }}" style="width: 100px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 8px;">
         </div>
         <button type="submit" class="btn" style="padding: 8px 16px;">Save</button>
     </form>
+    {% else %}
+    <div class="meta" style="margin-top: 8px;">Not posted yet</div>
+    {% endif %}
 </div>
 {% else %}
-<p>No posts yet.</p>
+<p>No claims yet.</p>
 {% endfor %}
 {% endblock %}
