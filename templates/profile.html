@@ -12,9 +12,13 @@
 
 <div class="card">
     <h3>Payouts</h3>
-    {% if current_user.stripe_account_id %}
-        <p class="meta">Stripe connected</p>
+    {% set stripe_stat = current_user.stripe_status() %}
+    {% if stripe_stat == 'connected' %}
+        <p class="meta" style="color: #166534;">Stripe connected — ready for payouts</p>
         <a href="{{ url_for('connect_stripe') }}" class="btn" style="margin-top: 12px;">Update Stripe Account</a>
+    {% elif stripe_stat == 'pending' %}
+        <p class="meta" style="color: #92400e;">Stripe setup started but not finished</p>
+        <a href="{{ url_for('connect_stripe') }}" class="btn" style="margin-top: 12px;">Finish Stripe Setup</a>
     {% else %}
         <p class="meta">Connect your bank account to receive payouts.</p>
         <a href="{{ url_for('connect_stripe') }}" class="btn" style="margin-top: 12px;">Connect Stripe</a>
