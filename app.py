@@ -16,11 +16,11 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = os.environ.get('UPLOAD_FOLDER', '/tmp/uploads')
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
 
-app.config['MAIL_SERVER'] = 'smtp.gmail.com'
-app.config['MAIL_PORT'] = 587
+app.config['MAIL_SERVER'] = os.environ.get('MAIL_SERVER', 'smtp.gmail.com')
+app.config['MAIL_PORT'] = int(os.environ.get('MAIL_PORT', 587))
 app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME', '')
 app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD', '')
-app.config['MAIL_FROM'] = os.environ.get('MAIL_FROM', 'noreply@amp.tn')
+app.config['MAIL_FROM'] = os.environ.get('MAIL_FROM', 'amp@overtongrp.com')
 
 stripe.api_key = os.environ.get('STRIPE_SECRET_KEY', '')
 
@@ -135,16 +135,16 @@ def send_email(to, subject, body):
         return False
 
 with app.app_context():
-    db.drop_all()
     db.create_all()
-    admin = User(
-        email='admin@amp.tn',
-        name='Admin',
-        password_hash=generate_password_hash('changeme123'),
-        is_admin=True
-    )
-    db.session.add(admin)
-    db.session.commit()
+    if not User.query.filter_by(email='admin@amp.tn').first():
+        admin = User(
+            email='admin@amp.tn',
+            name='Admin',
+            password_hash=generate_password_hash('changeme123'),
+            is_admin=True
+        )
+        db.session.add(admin)
+        db.session.commit()
 
 @app.route('/')
 def index():
@@ -467,100 +467,3 @@ def edit_creator(user_id):
             flash(f'Creator {creator.email} updated.')
             return redirect(url_for('admin'))
     return render_template('edit_creator.html', creator=creator)
-
-@app.route('/admin/delete_creator/<int:user_id>', methods=['POST'])
-@login_required
-def delete_creator(user_id):
-    if not current_user.is_admin:
-        return redirect(url_for('dashboard'))
-    creator = User.query.get_or_404(user_id)
-    if creator.is_admin:
-        flash('Cannot delete admin accounts.')
-        return redirect(url_for('admin'))
-    name = creator.name or creator.email
-    db.session.delete(creator)
-    db.session.commit()
-    flash(f'Creator {name} deleted.')
-    return redirect(url_for('admin'))
-
-@app.route('/admin/pay/<int:user_id>', methods=['POST'])
-@login_required
-def pay_creator(user_id):
-    if not current_user.is_admin:
-        return redirect(url_for('dashboard'))
-    creator = User.query.get_or_404(user_id)
-    if creator.stripe_status() != 'connected':
-        flash('This creator has not fully connected their Stripe account yet.')
-        return redirect(url_for('admin'))
-    try:
-        amount_dollars = float(request.form.get('amount', 0))
-        amount_cents = int(amount_dollars * 100)
-        if amount_cents <= 0:
-            flash('Enter a valid amount.')
-            return redirect(url_for('admin'))
-        note = request.form.get('note', '') or 'Payment from AMP'
-        transfer = stripe.Transfer.create(
-            amount=amount_cents,
-            currency='usd',
-            destination=creator.stripe_account_id,
-            description=note
-        )
-        payment = Payment(
-            user_id=creator.id,
-            amount_cents=amount_cents,
-            stripe_transfer_id=transfer.id,
-            note=note
-        )
-        db.session.add(payment)
-        db.session.commit()
-        flash(f'Sent ${amount_dollars:.2f} to {creator.name or creator.email}. Transfer ID: {transfer.id}')
-    except Exception as e:
-        flash(f'Payment failed: {str(e)}')
-    return redirect(url_for('admin'))
-
-@app.route('/uploads/<filename>')
-@login_required
-def uploaded_file(filename):
-    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
-
-@app.route('/toggle_clip/<int:clip_id>')
-@login_required
-def toggle_clip(clip_id):
-    if not current_user.is_admin:
-        return redirect(url_for('dashboard'))
-    clip = Clip.query.get_or_404(clip_id)
-    clip.is_active = not clip.is_active
-    db.session.commit()
-    return redirect(url_for('admin'))
-
-@app.route('/connect_stripe')
-@login_required
-def connect_stripe():
-    if current_user.is_admin:
-        return redirect(url_for('admin'))
-    if not stripe.api_key:
-        flash('Stripe is not configured yet.')
-        return redirect(url_for('profile'))
-    try:
-        if not current_user.stripe_account_id:
-            account = stripe.Account.create(
-                type='express',
-                country='US',
-                email=current_user.email,
-                capabilities={'transfers': {'requested': True}}
-            )
-            current_user.stripe_account_id = account.id
-            db.session.commit()
-        account_link = stripe.AccountLink.create(
-            account=current_user.stripe_account_id,
-            refresh_url='https://amp-platform.onrender.com/connect_stripe',
-            return_url='https://amp-platform.onrender.com/profile',
-            type='account_onboarding'
-        )
-        return redirect(account_link.url)
-    except Exception as e:
-        flash(f'Stripe error: {str(e)}')
-        return redirect(url_for('profile'))
-
-if __name__ == '__main__':
-    app.run(debug=True)
