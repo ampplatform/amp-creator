@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Edit Creator</h2>
+<form method="POST">
+    <label>Name</label>
+    <input type="text" name="name" value="{{ creator.name or '' }}">
+    <label>Email</label>
+    <input type="email" name="email" value="{{ creator.email }}" required>
+    <label>Phone (optional)</label>
+    <input type="text" name="phone" value="{{ creator.phone or '' }}" placeholder="For text notifications">
+    <label>Tier</label>
+    <select name="tier" style="width: 100%; padding: 12px; margin: 6px 0 16px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <option value="small" {% if creator.tier == 'small' %}selected{% endif %}>Small (under 20k)</option>
+        <option value="large" {% if creator.tier == 'large' %}selected{% endif %}>Large (20k+)</option>
+    </select>
+    <label>New Password (leave blank to keep current)</label>
+    <input type="text" name="password" placeholder="Only fill if changing password">
+    <button type="submit" class="btn" style="margin-top: 8px;">Save Changes</button>
+    <a href="{{ url_for('admin') }}" class="btn btn-outline" style="margin-left: 8px;">Cancel</a>
+</form>
+{% endblock %}
