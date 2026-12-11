@@ -410,12 +410,22 @@ def assign_creators(clip_id):
     all_creators = User.query.filter_by(is_admin=False).order_by(User.name).all()
     if request.method == 'POST':
         selected_ids = [int(x) for x in request.form.getlist('creators')]
+        newly_added = []
         for uid in selected_ids:
             user = User.query.get(uid)
             if user and user not in clip.assigned_creators and not user.is_admin:
                 clip.assigned_creators.append(user)
+                newly_added.append(user)
         db.session.commit()
-        flash(f'Updated creators who can see "{clip.title}".')
+        notified = 0
+        for creator in newly_added:
+            if send_email(
+                creator.email,
+                f'New clip available: {clip.title}',
+                f'A new clip has been assigned to you on AMP.\n\nTitle: {clip.title}\n\nLog in to claim it: https://amp-platform.onrender.com'
+            ):
+                notified += 1
+        flash(f'Updated creators who can see "{clip.title}". {notified} notified.')
         return redirect(url_for('admin'))
     return render_template('assign_creators.html', clip=clip, all_creators=all_creators)
 
