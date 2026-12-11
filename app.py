@@ -476,3 +476,62 @@ def edit_creator(user_id):
             flash(f'Creator {creator.email} updated.')
             return redirect(url_for('admin'))
     return render_template('edit_creator.html', creator=creator)
+
+@app.route('/admin/delete_creator/<int:user_id>', methods=['POST'])
+@login_required
+def delete_creator(user_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    creator = User.query.get_or_404(user_id)
+    if creator.is_admin:
+        flash('Cannot delete admin accounts.')
+        return redirect(url_for('admin'))
+    db.session.delete(creator)
+    db.session.commit()
+    flash(f'Creator {creator.email} deleted.')
+    return redirect(url_for('admin'))
+
+@app.route('/admin/toggle_clip/<int:clip_id>')
+@login_required
+def toggle_clip(clip_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    clip = Clip.query.get_or_404(clip_id)
+    clip.is_active = not clip.is_active
+    db.session.commit()
+    flash(f'Clip "{clip.title}" {"activated" if clip.is_active else "deactivated"}.')
+    return redirect(url_for('admin'))
+
+@app.route('/admin/pay_creator/<int:user_id>', methods=['POST'])
+@login_required
+def pay_creator(user_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    creator = User.query.get_or_404(user_id)
+    if not creator.stripe_account_id:
+        flash('Creator has no Stripe account connected.')
+        return redirect(url_for('admin'))
+    try:
+        amount = float(request.form.get('amount', 0))
+        if amount <= 0:
+            flash('Amount must be positive.')
+            return redirect(url_for('admin'))
+        amount_cents = int(amount * 100)
+        transfer = stripe.Transfer.create(
+            amount=amount_cents,
+            currency='usd',
+            destination=creator.stripe_account_id,
+            description=request.form.get('note', 'AMP payment')
+        )
+        payment = Payment(
+            user_id=creator.id,
+            amount_cents=amount_cents,
+            stripe_transfer_id=transfer.id,
+            note=request.form.get('note', '')
+        )
+        db.session.add(payment)
+        db.session.commit()
+        flash(f'Paid ${amount:.2f} to {creator.email}.')
+    except Exception as e:
+        flash(f'Payment failed: {str(e)}')
+    return redirect(url_for('admin'))
