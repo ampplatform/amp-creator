@@ -373,6 +373,51 @@ def add_creator():
             return redirect(url_for('admin'))
     return render_template('add_creator.html')
 
+@app.route('/admin/edit_creator/<int:user_id>', methods=['GET', 'POST'])
+@login_required
+def edit_creator(user_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    creator = User.query.get_or_404(user_id)
+    if creator.is_admin:
+        flash('Cannot edit admin accounts this way.')
+        return redirect(url_for('admin'))
+    if request.method == 'POST':
+        new_email = request.form.get('email')
+        # Check if email is taken by someone else
+        existing = User.query.filter_by(email=new_email).first()
+        if existing and existing.id != creator.id:
+            flash('That email is already in use by another account.')
+        else:
+            creator.name = request.form.get('name')
+            creator.email = new_email
+            creator.phone = request.form.get('phone')
+            creator.tier = request.form.get('tier', 'small')
+            new_password = request.form.get('password')
+            if new_password:
+                creator.password_hash = generate_password_hash(new_password)
+            db.session.commit()
+            flash(f'Creator {creator.email} updated.')
+            return redirect(url_for('admin'))
+    return render_template('edit_creator.html', creator=creator)
+
+@app.route('/admin/delete_creator/<int:user_id>', methods=['POST'])
+@login_required
+def delete_creator(user_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    creator = User.query.get_or_404(user_id)
+    if creator.is_admin:
+        flash('Cannot delete admin accounts.')
+        return redirect(url_for('admin'))
+    name = creator.name or creator.email
+    # Claims and payments will cascade or need cleanup depending on DB setup
+    # For now, delete the user (associated claims remain unless we clean them)
+    db.session.delete(creator)
+    db.session.commit()
+    flash(f'Creator {name} deleted.')
+    return redirect(url_for('admin'))
+
 @app.route('/admin/pay/<int:user_id>', methods=['POST'])
 @login_required
 def pay_creator(user_id):
