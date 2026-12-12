@@ -5,3 +5,4 @@ Werkzeug==3.0.1
 gunicorn==21.2.0
 psycopg==3.2.3
 stripe==11.1.0
+resend

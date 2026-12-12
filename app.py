@@ -4,10 +4,9 @@ from flask_login import LoginManager, UserMixin, login_user, logout_user, login_
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 import os
-import smtplib
-from email.mime.text import MIMEText
 from datetime import datetime
 import stripe
+import resend
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'change-this-to-a-random-secret-key-in-production')
@@ -18,13 +17,8 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = os.environ.get('UPLOAD_FOLDER', '/tmp/uploads')
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
 
-app.config['MAIL_SERVER'] = os.environ.get('MAIL_SERVER', 'smtp.gmail.com')
-app.config['MAIL_PORT'] = int(os.environ.get('MAIL_PORT', 587))
-app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME', '')
-app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD', '')
-app.config['MAIL_FROM'] = os.environ.get('MAIL_FROM', 'amp@overtongrp.com')
-
 stripe.api_key = os.environ.get('STRIPE_SECRET_KEY', '')
+resend.api_key = os.environ.get('RESEND_API_KEY', '')
 
 db = SQLAlchemy(app)
 login_manager = LoginManager(app)
@@ -116,27 +110,16 @@ def load_user(user_id):
     return db.session.get(User, int(user_id))
 
 def send_email(to, subject, body):
-    username = app.config['MAIL_USERNAME']
-    password = app.config['MAIL_PASSWORD']
-    if not username or not password:
-        return False, 'Email not configured (MAIL_USERNAME or MAIL_PASSWORD missing)'
+    if not resend.api_key:
+        return False, 'Email not configured (RESEND_API_KEY missing)'
     try:
-        msg = MIMEText(body)
-        msg['Subject'] = subject
-        msg['From'] = app.config['MAIL_FROM']
-        msg['To'] = to
-        port = app.config['MAIL_PORT']
-        if port == 465:
-            with smtplib.SMTP_SSL(app.config['MAIL_SERVER'], port, timeout=15) as server:
-                server.login(username, password)
-                server.send_message(msg)
-        else:
-            with smtplib.SMTP(app.config['MAIL_SERVER'], port, timeout=15) as server:
-                server.ehlo()
-                server.starttls()
-                server.ehlo()
-                server.login(username, password)
-                server.send_message(msg)
+        params = {
+            "from": "AMP <onboarding@resend.dev>",
+            "to": [to],
+            "subject": subject,
+            "text": body,
+        }
+        resend.Emails.send(params)
         return True, 'sent'
     except Exception as e:
         return False, str(e)
@@ -346,7 +329,7 @@ def manage_campaigns():
             campaign = Campaign(name=name, client=client, notes=notes)
             db.session.add(campaign)
             db.session.commit()
-            flash(f'Campaign "{name}" created.')
+            flash(f'Campaign \"{name}\" created.')
         return redirect(url_for('manage_campaigns'))
     campaigns = Campaign.query.order_by(Campaign.created_at.desc()).all()
     return render_template('campaigns.html', campaigns=campaigns)
@@ -461,95 +444,14 @@ def add_creator():
             )
             db.session.add(user)
             db.session.commit()
-            flash(f'Creator {email} added ({tier}).')
-            return redirect(url_for('admin'))
+            flash(f'Creator {name or email} added.')
+        return redirect(url_for('admin'))
     return render_template('add_creator.html')
-
-@app.route('/toggle_clip/<int:clip_id>')
-@login_required
-def toggle_clip(clip_id):
-    if not current_user.is_admin:
-        return redirect(url_for('dashboard'))
-    clip = Clip.query.get_or_404(clip_id)
-    clip.is_active = not clip.is_active
-    db.session.commit()
-    flash(f'Clip {"activated" if clip.is_active else "deactivated"}.')
-    return redirect(url_for('admin'))
-
-@app.route('/admin/edit_creator/<int:user_id>', methods=['GET', 'POST'])
-@login_required
-def edit_creator(user_id):
-    if not current_user.is_admin:
-        return redirect(url_for('dashboard'))
-    creator = User.query.get_or_404(user_id)
-    if creator.is_admin:
-        flash('Cannot edit admin this way.')
-        return redirect(url_for('admin'))
-    if request.method == 'POST':
-        creator.name = request.form.get('name', '').strip()
-        creator.email = request.form.get('email', '').strip()
-        creator.phone = request.form.get('phone', '').strip()
-        creator.tier = request.form.get('tier', 'small')
-        new_pw = request.form.get('password', '').strip()
-        if new_pw:
-            creator.password_hash = generate_password_hash(new_pw)
-        db.session.commit()
-        flash('Creator updated.')
-        return redirect(url_for('admin'))
-    return render_template('edit_creator.html', creator=creator)
-
-@app.route('/admin/delete_creator/<int:user_id>', methods=['POST'])
-@login_required
-def delete_creator(user_id):
-    if not current_user.is_admin:
-        return redirect(url_for('dashboard'))
-    creator = User.query.get_or_404(user_id)
-    if creator.is_admin:
-        flash('Cannot delete admin.')
-        return redirect(url_for('admin'))
-    Claim.query.filter_by(user_id=creator.id).delete()
-    creator.assigned_clips = []
-    db.session.delete(creator)
-    db.session.commit()
-    flash('Creator deleted.')
-    return redirect(url_for('admin'))
-
-@app.route('/admin/pay_creator/<int:user_id>', methods=['POST'])
-@login_required
-def pay_creator(user_id):
-    if not current_user.is_admin:
-        return redirect(url_for('dashboard'))
-    creator = User.query.get_or_404(user_id)
-    if creator.stripe_status() != 'connected':
-        flash('Creator does not have Stripe connected.')
-        return redirect(url_for('admin'))
-    try:
-        amount = float(request.form.get('amount', 0))
-        note = request.form.get('note', '')
-        if amount < 1:
-            flash('Amount must be at least $1.')
-            return redirect(url_for('admin'))
-        amount_cents = int(amount * 100)
-        transfer = stripe.Transfer.create(
-            amount=amount_cents,
-            currency='usd',
-            destination=creator.stripe_account_id,
-            description=note or f'AMP payment to {creator.name or creator.email}'
-        )
-        payment = Payment(
-            user_id=creator.id,
-            amount_cents=amount_cents,
-            stripe_transfer_id=transfer.id,
-            note=note
-        )
-        db.session.add(payment)
-        db.session.commit()
-        flash(f'Paid ${amount:.2f} to {creator.name or creator.email}.')
-    except Exception as e:
-        flash(f'Payment failed: {str(e)}')
-    return redirect(url_for('admin'))
 
 @app.route('/uploads/<filename>')
 @login_required
 def uploaded_file(filename):
     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+
+if __name__ == '__main__':
+    app.run(debug=True)
