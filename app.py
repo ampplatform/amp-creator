@@ -19,7 +19,7 @@ app.config['UPLOAD_FOLDER'] = os.environ.get('UPLOAD_FOLDER', '/tmp/uploads')
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
 
 app.config['MAIL_SERVER'] = os.environ.get('MAIL_SERVER', 'smtp.gmail.com')
-app.config['MAIL_PORT'] = int(os.environ.get('MAIL_PORT', 465))
+app.config['MAIL_PORT'] = int(os.environ.get('MAIL_PORT', 587))
 app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME', '')
 app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD', '')
 app.config['MAIL_FROM'] = os.environ.get('MAIL_FROM', 'amp@overtongrp.com')
@@ -125,10 +125,19 @@ def send_email(to, subject, body):
         msg['Subject'] = subject
         msg['From'] = app.config['MAIL_FROM']
         msg['To'] = to
-        with smtplib.SMTP_SSL(app.config['MAIL_SERVER'], app.config['MAIL_PORT'], timeout=15) as server:
-            server.login(username, password)
-            server.send_message(msg)
-            return True, 'sent'
+        port = app.config['MAIL_PORT']
+        if port == 465:
+            with smtplib.SMTP_SSL(app.config['MAIL_SERVER'], port, timeout=15) as server:
+                server.login(username, password)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(app.config['MAIL_SERVER'], port, timeout=15) as server:
+                server.ehlo()
+                server.starttls()
+                server.ehlo()
+                server.login(username, password)
+                server.send_message(msg)
+        return True, 'sent'
     except Exception as e:
         return False, str(e)
 
@@ -455,89 +464,3 @@ def add_creator():
             flash(f'Creator {email} added ({tier}).')
             return redirect(url_for('admin'))
     return render_template('add_creator.html')
-
-@app.route('/admin/edit_creator/<int:user_id>', methods=['GET', 'POST'])
-@login_required
-def edit_creator(user_id):
-    if not current_user.is_admin:
-        return redirect(url_for('dashboard'))
-    creator = User.query.get_or_404(user_id)
-    if creator.is_admin:
-        flash('Cannot edit admin accounts this way.')
-        return redirect(url_for('admin'))
-    if request.method == 'POST':
-        new_email = request.form.get('email')
-        existing = User.query.filter_by(email=new_email).first()
-        if existing and existing.id != creator.id:
-            flash('That email is already in use by another account.')
-        else:
-            creator.name = request.form.get('name')
-            creator.email = new_email
-            creator.phone = request.form.get('phone')
-            creator.tier = request.form.get('tier', 'small')
-            new_password = request.form.get('password')
-            if new_password:
-                creator.password_hash = generate_password_hash(new_password)
-            db.session.commit()
-            flash(f'Creator {creator.email} updated.')
-            return redirect(url_for('admin'))
-    return render_template('edit_creator.html', creator=creator)
-
-@app.route('/admin/delete_creator/<int:user_id>', methods=['POST'])
-@login_required
-def delete_creator(user_id):
-    if not current_user.is_admin:
-        return redirect(url_for('dashboard'))
-    creator = User.query.get_or_404(user_id)
-    if creator.is_admin:
-        flash('Cannot delete admin accounts.')
-        return redirect(url_for('admin'))
-    db.session.delete(creator)
-    db.session.commit()
-    flash(f'Creator {creator.email} deleted.')
-    return redirect(url_for('admin'))
-
-@app.route('/admin/toggle_clip/<int:clip_id>')
-@login_required
-def toggle_clip(clip_id):
-    if not current_user.is_admin:
-        return redirect(url_for('dashboard'))
-    clip = Clip.query.get_or_404(clip_id)
-    clip.is_active = not clip.is_active
-    db.session.commit()
-    flash(f'Clip "{clip.title}" {"activated" if clip.is_active else "deactivated"}.')
-    return redirect(url_for('admin'))
-
-@app.route('/admin/pay_creator/<int:user_id>', methods=['POST'])
-@login_required
-def pay_creator(user_id):
-    if not current_user.is_admin:
-        return redirect(url_for('dashboard'))
-    creator = User.query.get_or_404(user_id)
-    if not creator.stripe_account_id:
-        flash('Creator has no Stripe account connected.')
-        return redirect(url_for('admin'))
-    try:
-        amount = float(request.form.get('amount', 0))
-        if amount <= 0:
-            flash('Amount must be positive.')
-            return redirect(url_for('admin'))
-        amount_cents = int(amount * 100)
-        transfer = stripe.Transfer.create(
-            amount=amount_cents,
-            currency='usd',
-            destination=creator.stripe_account_id,
-            description=request.form.get('note', 'AMP payment')
-        )
-        payment = Payment(
-            user_id=creator.id,
-            amount_cents=amount_cents,
-            stripe_transfer_id=transfer.id,
-            note=request.form.get('note', '')
-        )
-        db.session.add(payment)
-        db.session.commit()
-        flash(f'Paid ${amount:.2f} to {creator.email}.')
-    except Exception as e:
-        flash(f'Payment failed: {str(e)}')
-    return redirect(url_for('admin'))
