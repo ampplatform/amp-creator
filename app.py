@@ -448,6 +448,92 @@ def add_creator():
         return redirect(url_for('admin'))
     return render_template('add_creator.html')
 
+@app.route('/admin/clip/<int:clip_id>/toggle')
+@login_required
+def toggle_clip(clip_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    clip = Clip.query.get_or_404(clip_id)
+    clip.is_active = not clip.is_active
+    db.session.commit()
+    flash(f'Clip "{clip.title}" is now {"active" if clip.is_active else "inactive"}.')
+    return redirect(url_for('admin'))
+
+@app.route('/admin/creator/<int:user_id>/edit', methods=['GET', 'POST'])
+@login_required
+def edit_creator(user_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    creator = User.query.get_or_404(user_id)
+    if creator.is_admin:
+        flash('Cannot edit admin users here.')
+        return redirect(url_for('admin'))
+    if request.method == 'POST':
+        creator.name = request.form.get('name', '').strip() or creator.name
+        creator.phone = request.form.get('phone', '').strip()
+        creator.tier = request.form.get('tier', creator.tier)
+        new_password = request.form.get('password', '').strip()
+        if new_password:
+            if len(new_password) < 6:
+                flash('Password must be at least 6 characters.')
+                return render_template('edit_creator.html', creator=creator)
+            creator.password_hash = generate_password_hash(new_password)
+        db.session.commit()
+        flash(f'Creator {creator.name or creator.email} updated.')
+        return redirect(url_for('admin'))
+    return render_template('edit_creator.html', creator=creator)
+
+@app.route('/admin/creator/<int:user_id>/delete', methods=['POST'])
+@login_required
+def delete_creator(user_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    creator = User.query.get_or_404(user_id)
+    if creator.is_admin:
+        flash('Cannot delete admin.')
+        return redirect(url_for('admin'))
+    Claim.query.filter_by(user_id=creator.id).delete()
+    Payment.query.filter_by(user_id=creator.id).delete()
+    db.session.delete(creator)
+    db.session.commit()
+    flash(f'Creator {creator.email} deleted.')
+    return redirect(url_for('admin'))
+
+@app.route('/admin/creator/<int:user_id>/pay', methods=['POST'])
+@login_required
+def pay_creator(user_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    creator = User.query.get_or_404(user_id)
+    if not creator.stripe_account_id:
+        flash('Creator has no Stripe account connected.')
+        return redirect(url_for('admin'))
+    try:
+        amount_dollars = float(request.form.get('amount') or 0)
+        amount_cents = int(amount_dollars * 100)
+        if amount_cents < 100:
+            flash('Amount must be at least $1.')
+            return redirect(url_for('admin'))
+        note = request.form.get('note', '')[:300]
+        transfer = stripe.Transfer.create(
+            amount=amount_cents,
+            currency='usd',
+            destination=creator.stripe_account_id,
+            description=note or f'Payment to {creator.name or creator.email}'
+        )
+        payment = Payment(
+            user_id=creator.id,
+            amount_cents=amount_cents,
+            stripe_transfer_id=transfer.id,
+            note=note
+        )
+        db.session.add(payment)
+        db.session.commit()
+        flash(f'Sent ${amount_dollars:.2f} to {creator.name or creator.email} (Stripe transfer {transfer.id}).')
+    except Exception as e:
+        flash(f'Payment failed: {str(e)}')
+    return redirect(url_for('admin'))
+
 @app.route('/uploads/<filename>')
 @login_required
 def uploaded_file(filename):
