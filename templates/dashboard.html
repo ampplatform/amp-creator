@@ -4,11 +4,11 @@
 {% if not current_user.agreed_to_guidelines %}
 <div class="card" style="background: #fffbeb; border-color: #fde68a;">
     <h3 style="margin-top: 0;">Before you start</h3>
-    <p>Please review our <a href="{{ url_for('brand_safety') }}" style="color: #0f172a;">Brand Safety</a> guidelines and <a href="{{ url_for('privacy') }}" style="color: #0f172a;">Privacy Notice</a>.</p>
+    <p>Please review the <a href="{{ url_for('creator_agreement') }}" style="color: #0f172a;">Creator Agreement</a>, <a href="{{ url_for('brand_safety') }}" style="color: #0f172a;">Brand Safety</a> guidelines, and <a href="{{ url_for('privacy') }}" style="color: #0f172a;">Privacy Notice</a>.</p>
     <form method="POST" action="{{ url_for('accept_guidelines') }}" style="margin-top: 12px;">
         <label style="display: flex; align-items: center; gap: 8px; font-weight: normal;">
             <input type="checkbox" name="agree" value="yes" required style="width: auto; margin: 0;">
-            I have read and agree to the Brand Safety guidelines and Privacy Notice.
+            I have read and agree to the Creator Agreement, Brand Safety guidelines, and Privacy Notice.
         </label>
         <button type="submit" class="btn" style="margin-top: 12px;">Continue</button>
     </form>
