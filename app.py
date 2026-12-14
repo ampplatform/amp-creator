@@ -311,6 +311,12 @@ def dashboard():
 
 
 
+
+@app.route('/creator-agreement')
+@login_required
+def creator_agreement():
+    return render_template('creator_agreement.html')
+
 @app.route('/brand-safety')
 @login_required
 def brand_safety():
@@ -327,6 +333,16 @@ def accept_guidelines():
     if request.form.get('agree') == 'yes':
         current_user.agreed_to_guidelines = True
         db.session.commit()
+        # Email Jake a copy
+        text_body = f"""Creator Agreement Accepted
+
+Name: {current_user.name or 'N/A'}
+Email: {current_user.email}
+Date: {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}
+Agreement Version: December 14, 2026
+
+They agreed to the Creator Agreement, Brand Safety guidelines, and Privacy Notice."""
+        send_email('jake@overtongrp.com', f'AMP: {current_user.email} agreed to Creator Agreement', text_body)
         flash('Thanks — you’re all set.')
         return redirect(url_for('dashboard'))
     flash('Please check the box to continue.')
