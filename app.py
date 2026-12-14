@@ -180,6 +180,13 @@ def ensure_tables():
     if not hasattr(app, '_tables_created'):
         with app.app_context():
             db.create_all()
+            # Add new columns if they don't exist
+            from sqlalchemy import text
+            try:
+                db.session.execute(text('ALTER TABLE "user" ADD COLUMN IF NOT EXISTS agreed_to_guidelines BOOLEAN DEFAULT FALSE'))
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
             if not User.query.filter_by(email='admin@amp.tn').first():
                 admin = User(
                     email='admin@amp.tn',
