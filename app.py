@@ -261,6 +261,14 @@ def dashboard():
     ).order_by(Clip.created_at.desc()).all()
     return render_template('dashboard.html', clips=clips, claimed_ids=claimed_ids)
 
+
+@app.route('/how-to')
+@login_required
+def how_to():
+    if current_user.is_admin:
+        return redirect(url_for('admin'))
+    return render_template('how_to.html')
+
 @app.route('/performance')
 @login_required
 def performance():
@@ -545,6 +553,21 @@ def toggle_clip(clip_id):
     clip.is_active = not clip.is_active
     db.session.commit()
     flash(f'Clip "{clip.title}" is now {"active" if clip.is_active else "inactive"}.')
+    return redirect(url_for('admin'))
+
+
+@app.route('/admin/clip/<int:clip_id>/delete', methods=['POST'])
+@login_required
+def delete_clip(clip_id):
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+    clip = Clip.query.get_or_404(clip_id)
+    # Remove related claims and associations
+    Claim.query.filter_by(clip_id=clip.id).delete()
+    clip.assigned_creators = []
+    db.session.delete(clip)
+    db.session.commit()
+    flash(f'Clip "{clip.title}" deleted.')
     return redirect(url_for('admin'))
 
 @app.route('/admin/creator/<int:user_id>/edit', methods=['GET', 'POST'])
