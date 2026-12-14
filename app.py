@@ -54,8 +54,9 @@ class User(UserMixin, db.Model):
                 return 'pending'
             else:
                 return 'pending'
-        except Exception:
-            return 'pending'
+        except Exception as e:
+            print(f"Stripe status error: {e}")
+            return 'none'
 
 class Campaign(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -236,7 +237,13 @@ def settings():
 def profile():
     if current_user.is_admin:
         return redirect(url_for('settings'))
-    return render_template('profile.html')
+    try:
+        return render_template('profile.html')
+    except Exception as e:
+        import traceback
+        print("Profile error:", traceback.format_exc())
+        flash(f'Profile error: {str(e)}')
+        return redirect(url_for('dashboard'))
 
 @app.route('/change_password', methods=['POST'])
 @login_required
