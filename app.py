@@ -131,8 +131,8 @@ def make_html_email(title, message, button_text=None, button_url=None, extra_htm
       <td align="center" style="padding: 40px 16px;">
         <table role="presentation" width="100%" style="max-width: 520px; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.08);" cellspacing="0" cellpadding="0" border="0">
           <tr>
-            <td style="padding: 32px 32px 24px; text-align: center; background: #111;">
-              <div style="font-size: 22px; font-weight: 700; color: #ffffff; letter-spacing: -0.5px;">AMP Platform</div>
+            <td style="padding: 24px 32px; text-align: center; background: #ffffff;">
+              <img src="https://amp-platform.onrender.com/static/amp-logo.png" alt="AMP" style="height: 48px; width: auto;" />
             </td>
           </tr>
           <tr>
@@ -621,6 +621,11 @@ def pay_creator(user_id):
     except Exception as e:
         flash(f'Payment failed: {str(e)}')
     return redirect(url_for('admin'))
+
+
+@app.route('/static/<path:filename>')
+def static_files(filename):
+    return send_from_directory('static', filename)
 
 @app.route('/uploads/<filename>')
 @login_required
