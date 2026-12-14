@@ -132,7 +132,7 @@ def make_html_email(title, message, button_text=None, button_url=None, extra_htm
         <table role="presentation" width="100%" style="max-width: 520px; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.08);" cellspacing="0" cellpadding="0" border="0">
           <tr>
             <td style="padding: 24px 32px; text-align: center; background: #ffffff;">
-              <img src="https://amp-platform.onrender.com/static/amp-logo.png" alt="AMP" style="height: 48px; width: auto;" />
+              <img src="https://amp.overtongrp.com/static/amp-logo.png" alt="AMP" style="height: 48px; width: auto;" />
             </td>
           </tr>
           <tr>
@@ -437,7 +437,7 @@ def add_clip():
         db.session.commit()
         results = []
         for creator in clip.assigned_creators:
-            login_url = "https://amp-platform.onrender.com"
+            login_url = "https://amp.overtongrp.com"
             text_body = f'A new clip has been assigned to you on AMP.\n\nTitle: {title}\n\nLog in to claim it: {login_url}'
             html_body = make_html_email(
                 title=f"New clip: {title}",
@@ -469,7 +469,7 @@ def assign_creators(clip_id):
         db.session.commit()
         results = []
         for creator in newly_added:
-            login_url = "https://amp-platform.onrender.com"
+            login_url = "https://amp.overtongrp.com"
             text_body = f'A new clip has been assigned to you on AMP.\n\nTitle: {clip.title}\n\nLog in to claim it: {login_url}'
             html_body = make_html_email(
                 title=f"New clip: {clip.title}",
@@ -510,7 +510,7 @@ def add_creator():
             )
             db.session.add(user)
             db.session.commit()
-            login_url = "https://amp-platform.onrender.com/login"
+            login_url = "https://amp.overtongrp.com/login"
             text_body = f"""Hi {name or email.split('@')[0]},
 
 You've been added to AMP Platform.
