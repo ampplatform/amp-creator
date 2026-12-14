@@ -37,6 +37,9 @@
     <div style="margin-top: 12px;">
         <a href="{{ url_for('assign_creators', clip_id=clip.id) }}" class="btn btn-outline">Add More Creators</a>
         <a href="{{ url_for('toggle_clip', clip_id=clip.id) }}" class="btn btn-outline" style="margin-left: 8px;">{{ 'Activate' if not clip.is_active else 'Deactivate' }}</a>
+        <form method="post" action="{{ url_for('delete_clip', clip_id=clip.id) }}" style="display:inline;" onsubmit="return confirm('Delete this clip permanently? This cannot be undone.');">
+            <button type="submit" class="btn btn-outline" style="margin-left: 8px; color: #dc2626; border-color: #fecaca;">Delete</button>
+        </form>
     </div>
 </div>
 {% else %}<p>No clips yet.</p>{% endfor %}
