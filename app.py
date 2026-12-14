@@ -230,6 +230,39 @@ def profile():
         return redirect(url_for('settings'))
     return render_template('profile.html')
 
+@app.route('/connect-stripe')
+@login_required
+def connect_stripe():
+    if current_user.is_admin:
+        return redirect(url_for('admin'))
+    client_id = os.environ.get('STRIPE_CONNECT_CLIENT_ID')
+    if not client_id:
+        flash('Stripe Connect is not configured.')
+        return redirect(url_for('profile'))
+    redirect_uri = "https://amp.overtongrp.com/stripe-callback"
+    url = f"https://connect.stripe.com/oauth/authorize?response_type=code&client_id={client_id}&scope=read_write&redirect_uri={redirect_uri}"
+    return redirect(url)
+
+@app.route('/stripe-callback')
+@login_required
+def stripe_callback():
+    code = request.args.get('code')
+    if not code:
+        flash('Stripe connection was cancelled.')
+        return redirect(url_for('profile'))
+    try:
+        resp = stripe.OAuth.token(
+            grant_type='authorization_code',
+            code=code,
+        )
+        current_user.stripe_account_id = resp.get('stripe_user_id')
+        db.session.commit()
+        flash('Stripe connected successfully.')
+    except Exception as e:
+        flash(f'Stripe connection failed: {str(e)}')
+    return redirect(url_for('profile'))
+
+
 @app.route('/change_password', methods=['POST'])
 @login_required
 def change_password():
