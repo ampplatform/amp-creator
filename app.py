@@ -109,7 +109,55 @@ class Payment(db.Model):
 def load_user(user_id):
     return db.session.get(User, int(user_id))
 
-def send_email(to, subject, body):
+
+def make_html_email(title, message, button_text=None, button_url=None, extra_html=""):
+    button_html = ""
+    if button_text and button_url:
+        button_html = f'''
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 24px 0;">
+          <tr>
+            <td style="border-radius: 6px; background: #111;">
+              <a href="{button_url}" target="_blank" style="display: inline-block; padding: 14px 28px; font-size: 16px; font-weight: 600; color: #ffffff; text-decoration: none; border-radius: 6px;">{button_text}</a>
+            </td>
+          </tr>
+        </table>'''
+    return f'''
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0; padding:0; background:#f4f4f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td align="center" style="padding: 40px 16px;">
+        <table role="presentation" width="100%" style="max-width: 520px; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.08);" cellspacing="0" cellpadding="0" border="0">
+          <tr>
+            <td style="padding: 32px 32px 24px; text-align: center; background: #111;">
+              <div style="font-size: 22px; font-weight: 700; color: #ffffff; letter-spacing: -0.5px;">AMP Platform</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 32px;">
+              <h1 style="margin: 0 0 16px; font-size: 22px; font-weight: 700; color: #111;">{title}</h1>
+              <p style="margin: 0 0 20px; font-size: 16px; line-height: 1.6; color: #3f3f46;">{message}</p>
+              {extra_html}
+              {button_html}
+              <p style="margin: 32px 0 0; font-size: 13px; color: #71717a;">If you have any questions, reply to this email or contact support.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 20px 32px; background: #fafafa; text-align: center; font-size: 12px; color: #a1a1aa;">
+              &copy; AMP Platform &middot; overtongrp.com
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+'''
+
+def send_email(to, subject, body, html=None):
     if not resend.api_key:
         return False, 'Email not configured (RESEND_API_KEY missing)'
     try:
@@ -119,6 +167,8 @@ def send_email(to, subject, body):
             "subject": subject,
             "text": body,
         }
+        if html:
+            params["html"] = html
         resend.Emails.send(params)
         return True, 'sent'
     except Exception as e:
@@ -379,11 +429,15 @@ def add_clip():
         db.session.commit()
         results = []
         for creator in clip.assigned_creators:
-            ok, msg = send_email(
-                creator.email,
-                f'New clip available: {title}',
-                f'A new clip has been assigned to you on AMP.\n\nTitle: {title}\n\nLog in to claim it: https://amp-platform.onrender.com'
+            login_url = "https://amp-platform.onrender.com"
+            text_body = f'A new clip has been assigned to you on AMP.\n\nTitle: {title}\n\nLog in to claim it: {login_url}'
+            html_body = make_html_email(
+                title=f"New clip: {title}",
+                message=f"A new clip has been assigned to you. Log in to claim it and get started.",
+                button_text="View Clip",
+                button_url=login_url
             )
+            ok, msg = send_email(creator.email, f'New clip available: {title}', text_body, html_body)
             results.append(f'{creator.email}: {"sent" if ok else msg}')
         flash(f'Clip added. Email results: {" | ".join(results) if results else "none"}')
         return redirect(url_for('admin'))
@@ -407,11 +461,15 @@ def assign_creators(clip_id):
         db.session.commit()
         results = []
         for creator in newly_added:
-            ok, msg = send_email(
-                creator.email,
-                f'New clip available: {clip.title}',
-                f'A new clip has been assigned to you on AMP.\n\nTitle: {clip.title}\n\nLog in to claim it: https://amp-platform.onrender.com'
+            login_url = "https://amp-platform.onrender.com"
+            text_body = f'A new clip has been assigned to you on AMP.\n\nTitle: {clip.title}\n\nLog in to claim it: {login_url}'
+            html_body = make_html_email(
+                title=f"New clip: {clip.title}",
+                message=f"A new clip has been assigned to you. Log in to claim it and get started.",
+                button_text="View Clip",
+                button_url=login_url
             )
+            ok, msg = send_email(creator.email, f'New clip available: {clip.title}', text_body, html_body)
             results.append(f'{creator.email}: {"sent" if ok else msg}')
         flash(f'Updated creators. Email results: {" | ".join(results) if results else "none"}')
         return redirect(url_for('admin'))
@@ -444,7 +502,37 @@ def add_creator():
             )
             db.session.add(user)
             db.session.commit()
-            flash(f'Creator {name or email} added.')
+            login_url = "https://amp-platform.onrender.com/login"
+            text_body = f"""Hi {name or email.split('@')[0]},
+
+You've been added to AMP Platform.
+
+Login here: {login_url}
+Email: {email}
+Temporary password: {password}
+
+Please log in and change your password under Settings/Profile.
+
+Thanks,
+AMP Platform"""
+            html_body = make_html_email(
+                title=f"Welcome to AMP, {name or email.split('@')[0]}",
+                message="You've been added as a creator on AMP Platform. Use the credentials below to log in and get started.",
+                button_text="Log in to AMP",
+                button_url=login_url,
+                extra_html=f'''
+                <table role="presentation" style="width:100%; background:#fafafa; border-radius:8px; padding:16px; margin:16px 0;" cellspacing="0" cellpadding="0" border="0">
+                  <tr><td style="padding:4px 0; font-size:14px;"><strong>Email:</strong> {email}</td></tr>
+                  <tr><td style="padding:4px 0; font-size:14px;"><strong>Temporary password:</strong> {password}</td></tr>
+                </table>
+                <p style="font-size:14px; color:#3f3f46;">Please log in and change your password right away.</p>
+                '''
+            )
+            ok, msg = send_email(email, "Welcome to AMP Platform", text_body, html_body)
+            if ok:
+                flash(f'Creator {name or email} added and welcome email sent.')
+            else:
+                flash(f'Creator {name or email} added, but email failed: {msg}')
         return redirect(url_for('admin'))
     return render_template('add_creator.html')
 
